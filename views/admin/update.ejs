@@ -10,7 +10,7 @@
 <%- include('partials/sidebar', { activePage: activePage || 'update', company }) %>
 <div class="mw">
   <div class="topbar">
-    <div class="tb-title"><button class="hb-menu" onclick="toggleSidebar()"><i class="bi bi-list"></i></button><i class="bi bi-cloud-arrow-down"></i> <%= t('admin.update.title', 'Update GitHub') %></div>
+    <div class="tb-title"><button class="hb-menu" onclick="toggleSidebar()"><i class="bi bi-list"></i></button><i class="bi bi-cloud-arrow-down"></i> Update Online</div>
     <div class="tb-right">
       <span class="adm-badge"><i class="bi bi-person-fill"></i> <%= t('admin.role.admin', 'Admin') %></span>
       <a href="/admin/logout" class="btn btn-g btn-sm"><i class="bi bi-box-arrow-left"></i> <%= t('common.logout', 'Logout') %></a>
@@ -24,51 +24,84 @@
     <% } %>
 
     <div class="card mb16">
-      <div class="card-hd"><h6><i class="bi bi-git"></i> <%= t('admin.update.status_title', 'Status Versi') %></h6></div>
+      <div class="card-hd"><h6><i class="bi bi-cloud-check"></i> Status Versi Aplikasi</h6></div>
       <div class="card-bd">
         <% if (info && info.error) { %>
           <div class="alert alert-d"><i class="bi bi-exclamation-circle"></i> <%= info.error %></div>
         <% } %>
         <div class="form-row" style="align-items:flex-start">
           <div class="fg">
-            <label class="fl"><%= t('admin.update.server_version', 'Versi Server (version.txt)') %></label>
-            <div class="fc" style="display:flex;align-items:center;gap:8px">
-              <i class="bi bi-hdd-network"></i>
-              <span style="font-weight:800"><%= info?.localVersion || '-' %></span>
+            <label class="fl">Versi Server Saat Ini</label>
+            <div class="fc" style="display:flex;flex-direction:column;gap:4px;height:auto;padding:10px 12px;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <i class="bi bi-hdd-network"></i>
+                <code style="font-weight:800;font-size:13px;"><%= info?.localCommit || info?.localVersion || '-' %></code>
+                <% if (info?.localDate) { %>
+                  <span style="font-size:11px;color:var(--muted);"><%= info.localDate %></span>
+                <% } %>
+              </div>
+              <% if (info?.localMessage) { %>
+                <div style="font-size:11.5px;color:var(--muted);"><%= info.localMessage %></div>
+              <% } %>
             </div>
           </div>
           <div class="fg">
-            <label class="fl"><%= t('admin.update.github_version_prefix', 'Versi GitHub (origin/') %><%= info?.branch || '-' %><%= t('admin.update.github_version_suffix', ')') %></label>
-            <div class="fc" style="display:flex;align-items:center;gap:8px">
-              <i class="bi bi-github"></i>
-              <span style="font-weight:800"><%= info?.remoteVersion || '-' %></span>
-              <% if (info?.needsUpdate) { %>
-                <span class="badge badge-d" style="margin-left:8px"><i class="bi bi-arrow-up-circle"></i> <%= t('admin.update.has_update', 'Ada update') %></span>
-              <% } else { %>
-                <span class="badge badge-s" style="margin-left:8px"><i class="bi bi-check2-circle"></i> <%= t('admin.update.latest', 'Terbaru') %></span>
+            <label class="fl">Versi Terbaru (Online • branch <%= info?.branch || 'main' %>)</label>
+            <div class="fc" style="display:flex;flex-direction:column;gap:4px;height:auto;padding:10px 12px;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <i class="bi bi-cloud-arrow-down"></i>
+                <code style="font-weight:800;font-size:13px;"><%= info?.remoteCommit || info?.remoteVersion || '-' %></code>
+                <% if (info?.remoteDate) { %>
+                  <span style="font-size:11px;color:var(--muted);"><%= info.remoteDate %></span>
+                <% } %>
+                <% if (info?.needsUpdate) { %>
+                  <span class="badge badge-d" style="margin-left:auto;"><i class="bi bi-arrow-up-circle"></i> <%= info?.commitsBehind ? info.commitsBehind + ' update baru' : 'Ada update' %></span>
+                <% } else { %>
+                  <span class="badge badge-s" style="margin-left:auto;"><i class="bi bi-check2-circle"></i> Terbaru</span>
+                <% } %>
+              </div>
+              <% if (info?.remoteMessage) { %>
+                <div style="font-size:11.5px;color:var(--muted);"><%= info.remoteMessage %></div>
               <% } %>
             </div>
           </div>
         </div>
 
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+        <% if (info && Array.isArray(info.pendingCommits) && info.pendingCommits.length > 0) { %>
+          <div style="margin-top:12px;background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.25);border-radius:12px;padding:12px 14px;">
+            <div style="font-size:12px;font-weight:700;margin-bottom:8px;color:var(--text);">
+              <i class="bi bi-list-ul me-1"></i>Daftar Pembaruan yang Tersedia (<%= info.commitsBehind %> commit):
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto;">
+              <% info.pendingCommits.forEach(c => { %>
+                <div style="display:flex;align-items:baseline;gap:8px;font-size:12px;">
+                  <code style="font-weight:700;color:var(--primary);flex-shrink:0;"><%= c.hash %></code>
+                  <span style="color:var(--text);"><%= c.message %></span>
+                  <span style="font-size:10.5px;color:var(--muted);margin-left:auto;white-space:nowrap;"><%= c.date %></span>
+                </div>
+              <% }) %>
+            </div>
+          </div>
+        <% } %>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
           <form method="GET" action="/admin/update">
-            <button type="submit" class="btn btn-g"><i class="bi bi-arrow-repeat"></i> <%= t('admin.update.check', 'Cek Versi') %></button>
+            <button type="submit" class="btn btn-g"><i class="bi bi-arrow-repeat"></i> Cek Update</button>
           </form>
           <form method="POST" action="/admin/update/run" onsubmit="return confirmUpdate()">
-            <button type="submit" class="btn btn-s" <%= (info && info.error) ? 'disabled' : '' %>><i class="bi bi-cloud-arrow-down"></i> <%= t('admin.update.run', 'Update Sekarang') %></button>
+            <button type="submit" class="btn btn-s" <%= (info && info.error) ? 'disabled' : '' %>><i class="bi bi-cloud-arrow-down"></i> Update Sekarang</button>
           </form>
         </div>
 
         <div style="margin-top:12px;color:var(--muted);font-size:12px;line-height:1.5">
-          <%= t('admin.update.keep_files', 'File yang tidak ditimpa saat update: settings.json dan folder database. Setelah update selesai, restart aplikasi agar versi baru aktif.') %>
+          File yang dilindungi &amp; tidak ditimpa saat update: <code>settings.json</code> dan folder <code>database</code>. Setelah update selesai, layanan akan dimuat ulang otomatis oleh PM2.
         </div>
       </div>
     </div>
 
     <% if (log) { %>
       <div class="card mb16">
-        <div class="card-hd"><h6><i class="bi bi-terminal"></i> <%= t('admin.update.log_title', 'Log Update') %></h6></div>
+        <div class="card-hd"><h6><i class="bi bi-terminal"></i> Log Update</h6></div>
         <div class="card-bd">
           <pre style="white-space:pre-wrap;word-break:break-word;margin:0;background:rgba(0,0,0,0.08);padding:12px;border-radius:12px"><%= log %></pre>
         </div>
@@ -79,7 +112,7 @@
 
 <script>
   function confirmUpdate() {
-    return confirm("<%= t('admin.update.confirm', 'Jalankan update dari GitHub sekarang? Pastikan koneksi internet aman dan aplikasi akan direstart setelah selesai.') %>");
+    return confirm("Jalankan Update Online sekarang? Pastikan koneksi internet stabil dan aplikasi akan dimuat ulang setelah selesai.");
   }
 </script>
 </body>

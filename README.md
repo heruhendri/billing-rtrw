@@ -1,13 +1,12 @@
 # RTRWNET Management & Billing System
 
-![Dashboard](public/img/dash.png)
+![ISP Management Hero](public/img/hero.png)
 
 Sistem manajemen ISP yang mengintegrasikan **penagihan**, **GenieACS**, **OLT (SNMP)**, **MikroTik** (PPPoE/hotspot/voucher), **peta jaringan (GIS)**, **inventaris**, **WhatsApp/Telegram**, dan **multi-portal** (admin, teknisi, pelanggan, agen) dalam satu platform.
 
-[![GitHub license](https://img.shields.io/github/license/heruhendri/billing-rtrw)](https://github.com/heruhendri/billing-rtrw/blob/main/LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/heruhendri/billing-rtrw)](https://github.com/heruhendri/billing-rtrw/stargazers)
-[![Node.js Version](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen)](https://nodejs.org/)
-
+[![License](https://img.shields.io/badge/license-ISC-blue)](https://git.alijaya.com/alijayanet/billing-rtrw/blob/main/LICENSE)
+[![Installs](https://badges.alijaya.com/badge/installs/billing-rtrw.svg)](https://git.alijaya.com/alijayanet/billing-rtrw)
+[![Node.js Version](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen)](https://nodejs.org/)
 
 ---
 
@@ -128,26 +127,6 @@ Sistem manajemen ISP yang mengintegrasikan **penagihan**, **GenieACS**, **OLT (S
 
 ---
 
-## Instalasi Cepat (VPS / NAT VPS)
-
-Bagi Anda yang menggunakan VPS dengan OS Ubuntu atau Debian, gunakan perintah otomatis di bawah ini:
-
-### 1. Pastikan Curl Terinstal
-Jika sistem Anda belum memiliki `curl`, silakan instal terlebih dahulu dengan perintah:
-```bash
-sudo apt update && sudo apt install curl -y
-```
-
-### 2. Jalankan Perintah Instalasi
-Salin dan tempel perintah berikut ke terminal SSH Anda untuk memulai proses instalasi otomatis:
-```bash
-curl -sSL https://raw.githubusercontent.com/heruhendri/billing-rtrw/public/install.sh | bash
-```
-
-Skrip ini akan menginstal Node.js, dependensi, dan mengonfigurasi port (mendukung port custom untuk NAT VPS) serta mengatur PM2 agar aplikasi berjalan otomatis saat server restart.
-
----
-
 ## Ringkasan tech stack
 
 - **Runtime**: Node.js **≥ 20** (disarankan LTS terbaru 20.x)
@@ -161,6 +140,12 @@ Skrip ini akan menginstal Node.js, dependensi, dan mengonfigurasi port (mendukun
 
 ## Instalasi
 
+### Instalasi Otomatis 1 Perintah (Direkomendasikan — Ubuntu/Debian)
+```bash
+curl -sSL https://git.alijaya.com/alijayanet/billing-rtrw/raw/branch/main/install.sh | sudo bash
+```
+*(Otomatis install Node.js 20, PM2, dependency npm, membuat `settings.json` dengan secret acak & password admin awal acak. Default `cookie_secure: false` agar langsung bisa diakses di HTTP LAN; ubah ke `true` saat memakai HTTPS/Cloudflare Tunnel.)*
+
 ### Prasyarat
 - Node.js **20 atau lebih baru** (`engines` di `package.json`)
 - Akses jaringan ke GenieACS / MikroTik jika fitur tersebut dipakai
@@ -168,18 +153,25 @@ Skrip ini akan menginstal Node.js, dependensi, dan mengonfigurasi port (mendukun
 ### Langkah
 
 ```bash
-# Clone repository
-git clone https://github.com/heruhendri/billing-rtrw.git
+git clone https://git.alijaya.com/alijayanet/billing-rtrw.git
 cd billing-rtrw
-cp env-example.txt .env
+cp settings.example.json settings.json
 npm install
 ```
 
-### Konfigurasi
+*(Opsional: jika Anda menggunakan file `.env` untuk variabel tambahan seperti `NODE_ENV=production` atau `MY_WEBHOOK_SECRET`, jalankan `cp env-example.txt .env`.)*
 
-1. Salin atau edit **`settings.json`** di root proyek: URL GenieACS, kredensial MikroTik, `session_secret`, kredensial admin default, gateway pembayaran, WhatsApp/Telegram, dan **`server_port`** / **`server_host`**.
-2. **Penting untuk produksi**: Ganti password admin default, `session_secret`, dan API key; batasi akses file konfigurasi di server.
-3. Variabel lingkungan opsional: file **`.env`** (mis. `NODE_ENV=production`) — lihat penggunaan di kode jika Anda menambah secret di `.env`.
+### Konfigurasi Awal Wajib (`settings.json`)
+
+Sebelum menjalankan aplikasi, buka **`settings.json`** lalu sesuaikan 3 pengaturan penting berikut:
+
+1. **`admin_password` (Wajib diisi)** — Di `settings.example.json` sengaja dikosongkan (`""`) demi keamanan. Login admin akan ditolak jika dibiarkan kosong. Isi dengan password kuat pilihan Anda (akan otomatis di-hash aman oleh sistem saat diperlukan).
+2. **`cookie_secure`** — Ubah ke **`false`** jika server masih diakses lewat **HTTP biasa** (`http://IP-SERVER:3001`), agar session login tidak mental balik ke halaman login. Biarkan **`true`** jika sudah diakses lewat **HTTPS / SSL domain**.
+3. **`login_otp_enabled`** — Jika WhatsApp Gateway (`whatsapp_enabled`) belum diaktifkan, ubah sementara ke **`false`** agar pelanggan tetap bisa login tanpa menunggu kode OTP.
+
+> **Info Keamanan:** `session_secret` dan `webhook_secret` akan **otomatis digenerate acak** saat startup pertama jika masih kosong. Database SQLite (`database/billing.db`) beserta seluruh tabel dan migrasinya juga dibuat otomatis. Pengaturan lainnya (MikroTik, GenieACS, Payment Gateway, WhatsApp/Telegram) bisa dilengkapi langsung dari **Web Admin → Pengaturan** setelah login.
+
+*(Tips: Jangan pernah mem-push `settings.json` atau folder `database/` ke Git; keduanya sudah otomatis diabaikan oleh `.gitignore`.)*
 
 ### Menjalankan aplikasi
 
@@ -187,15 +179,7 @@ npm install
 npm start
 ```
 
-### 3. Akses Portal
-Setelah instalasi berhasil, portal dapat diakses melalui browser:
-- **Admin Portal**: `http://[IP-SERVER]:4000/admin/login`
-                    (User : admin Pass : admin123)
-- **Teknisi Portal**: `http://[IP-SERVER]:4000/tech/login`
-- **Customer Portal**: `http://[IP-SERVER]:4000/login`
-
-=======
-
+Mode pengembangan (auto-restart dengan nodemon):
 
 ```bash
 npm run dev
@@ -243,21 +227,20 @@ Pada halaman admin panel ONU Anda, arahkan konfigurasi TR-069 ke URL built-in AC
 
 ## Akses portal (setelah server jalan)
 
-Port mengikuti **`server_port`** di `settings.json` (default **4000**). Ganti `[IP-SERVER]` dengan IP atau hostname mesin Anda.
+Port mengikuti **`server_port`** di `settings.json` (default **3001**). Ganti `[IP-SERVER]` dengan IP atau hostname mesin Anda.
 
 | Portal | URL contoh |
 |--------|------------|
-| Beranda | `http://[IP-SERVER]:4000/` → mengarah ke login pelanggan |
-| Pelanggan | `http://[IP-SERVER]:4000/customer/login` (alias singkat: `/login`) |
-| Admin | `http://[IP-SERVER]:4000/admin/login` |
-| Teknisi | `http://[IP-SERVER]:4000/tech/login` |
-| Agen | `http://[IP-SERVER]:4000/agent/login` |
-| Kolektor | `http://[IP-SERVER]:4000/collector/login` |
-| Health check | `http://[IP-SERVER]:4000/health` |
-| **Download APK Android** | `http://[IP-SERVER]:4000/downloads/billing-rtrw.apk` |
+| Beranda | `http://[IP-SERVER]:3001/` → mengarah ke login pelanggan |
+| Pelanggan | `http://[IP-SERVER]:3001/customer/login` (alias singkat: `/login`) |
+| Admin | `http://[IP-SERVER]:3001/admin/login` |
+| Teknisi | `http://[IP-SERVER]:3001/tech/login` |
+| Agen | `http://[IP-SERVER]:3001/agent/login` |
+| Kolektor | `http://[IP-SERVER]:3001/collector/login` |
+| Health check | `http://[IP-SERVER]:3001/health` |
+| **Download APK Android** | `http://[IP-SERVER]:3001/downloads/billing-rtrw.apk` |
 
-
-Kredensial admin **awal** biasanya sesuai `admin_username` / `admin_password` di `settings.json` (contoh bawaan sering `admin` / `admin123`) — **wajib diganti** sebelum dipakai publik.
+Kredensial login admin awal mengikuti **`admin_username`** dan **`admin_password`** yang Anda isi di `settings.json` (login admin tidak aktif sebelum `admin_password` diisi).
 
 ---
 
@@ -271,7 +254,7 @@ Aplikasi Android resmi **Alijaya** adalah aplikasi native multifungsi untuk semu
    ```text
    https://app.alijaya.com/downloads/billing-rtrw.apk
    ```
-   *(Ganti `[IP-SERVER]` dan `4000` sesuai IP/Domain dan Port server billing Anda)*.
+   *(Ganti `[IP-SERVER]` dan `3001` sesuai IP/Domain dan Port server billing Anda)*.
 2. **File Lokal di Repository**:
    File APK siap install juga tersedia di root proyek: `billing-rtrw.apk` atau `public/downloads/billing-rtrw.apk`.
 
@@ -286,8 +269,8 @@ Agar aplikasi Android dapat terhubung ke server billing Anda (lokal IP, VPN, ata
 2. Pada layar login awal, tap tombol **⚙️ Icon Pengaturan / Server** di pojok kanan atas (atau tombol **Ganti Server**).
 3. Masukkan URL server billing Anda:
    - **Format**: `http://IP-SERVER:PORT` atau `https://DOMAIN-ANDA.COM`
-   - *Contoh IP Lokal*: `http://192.168.1.100:4000`
-   - *Contoh IP Publik / VPS*: `http://103.150.xxx.xxx:4000`
+   - *Contoh IP Lokal*: `http://192.168.1.100:3001`
+   - *Contoh IP Publik / VPS*: `http://103.150.xxx.xxx:3001`
    - *Contoh Domain*: `https://billing.myisp.net`
 4. Tap tombol **💾 Simpan & Tes Koneksi**.
 5. Jika server aktif dan terjangkau, aplikasi akan menampilkan pesan *Koneksi Server Berhasil* dan Anda siap login sesuai peran akun Anda.
@@ -382,4 +365,8 @@ Fork, buat branch fitur, lalu kirim Pull Request.
 **ISC** — lihat berkas `LICENSE`.
 
 Dibuat untuk operasional ISP lokal & RTRW-Net.  
-Managed by [Ali Jaya Net](https://github.com/alijayanet)
+Managed by [Ali Jaya Net](https://git.alijaya.com/alijayanet)
+
+## Info & donasi
+
+081947215703 — https://wa.me/6281947215703

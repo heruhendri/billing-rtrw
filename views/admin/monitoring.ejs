@@ -314,6 +314,66 @@
       </div>
     </div>
 
+    <!-- AI Self-Healing & Auto-Repair Card -->
+    <div class="card mb16" style="background: linear-gradient(135deg, rgba(30, 41, 59, 0.7), rgba(15, 23, 42, 0.9)); border: 1px solid rgba(56, 189, 248, 0.2);">
+      <div class="card-bd" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="background:rgba(56, 189, 248, 0.15); color:#38bdf8; padding:6px 10px; border-radius:8px; font-size:18px;">
+              <i class="bi bi-robot"></i>
+            </span>
+            <div>
+              <h6 style="margin:0; font-size:15px; font-weight:700; color:#f8fafc;">AI Network Self-Healing & Auto-Repair</h6>
+              <p class="text-muted fs12" style="margin:4px 0 0 0;">
+                Mendeteksi dan memperbaiki otomatis ketidaksesuaian status billing, secret PPPoE MikroTik, bypass/stuck isolir, dan sesi macet.
+              </p>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button id="btnAiDiagnose" onclick="runAiSelfHeal(false)" class="btn btn-g btn-sm">
+            <i class="bi bi-search"></i> Pindai Anomali
+          </button>
+          <button id="btnAiRepair" onclick="runAiSelfHeal(true)" class="btn btn-p btn-sm" style="background:#0284c7; border-color:#0284c7;">
+            <i class="bi bi-magic"></i> Perbaiki Otomatis
+          </button>
+        </div>
+      </div>
+      <div id="aiHealResultArea" style="display:none; padding:12px 16px; border-top:1px solid rgba(255,255,255,0.08); background:rgba(0,0,0,0.2);">
+        <div id="aiHealResultContent" class="fs12" style="color:#e2e8f0; line-height:1.6;"></div>
+      </div>
+    </div>
+
+    <!-- AI Security Watchdog & Voice Brute-Force Alert Card -->
+    <div class="card mb16" style="background: linear-gradient(135deg, rgba(30, 41, 59, 0.7), rgba(15, 23, 42, 0.9)); border: 1px solid rgba(239, 68, 68, 0.3);">
+      <div class="card-bd" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="background:rgba(239, 68, 68, 0.15); color:#ef4444; padding:6px 10px; border-radius:8px; font-size:18px;">
+              <i class="bi bi-shield-lock-fill"></i>
+            </span>
+            <div>
+              <h6 style="margin:0; font-size:15px; font-weight:700; color:#f8fafc;">AI Security Watchdog & Voice Alert Shield</h6>
+              <p class="text-muted fs12" style="margin:4px 0 0 0;">
+                Mendeteksi anomali brute force login aplikasi & MikroTik secara real-time, membunyikan sirine darurat Voice TTS Soundbox, memblokir IP penyerang, dan notifikasi WA/Telegram.
+              </p>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button id="btnCheckSecurity" onclick="loadSecurityWatchdogStatus()" class="btn btn-g btn-sm">
+            <i class="bi bi-shield-check"></i> Cek Status Keamanan
+          </button>
+          <button id="btnTestSecurityAlert" onclick="testSecurityVoiceAlert()" class="btn btn-sm" style="background:rgba(239, 68, 68, 0.2); border:1px solid #ef4444; color:#fca5a5;">
+            <i class="bi bi-megaphone-fill"></i> Tes Sirine & Suara
+          </button>
+        </div>
+      </div>
+      <div id="securityStatusArea" style="display:none; padding:12px 16px; border-top:1px solid rgba(255,255,255,0.08); background:rgba(0,0,0,0.2);">
+        <div id="securityStatusContent" class="fs12" style="color:#e2e8f0; line-height:1.6;"></div>
+      </div>
+    </div>
+
     <!-- Issues and Warnings -->
     <% if (healthStatus.issues.length > 0 || healthStatus.warnings.length > 0) { %>
     <div class="mon-grid">
@@ -889,6 +949,207 @@
     } catch (error) {
       messageDiv.className = 'alert alert-danger';
       messageDiv.innerHTML = '<i class="bi bi-x-circle"></i> Error: ' + error.message;
+    }
+  }
+
+  // AI Self-Healing Execution Function
+  async function runAiSelfHeal(autoRepair) {
+    const btn = autoRepair ? document.getElementById('btnAiRepair') : document.getElementById('btnAiDiagnose');
+    const resultArea = document.getElementById('aiHealResultArea');
+    const resultContent = document.getElementById('aiHealResultContent');
+
+    const origText = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Memproses...';
+    resultArea.style.display = 'block';
+    resultContent.innerHTML = '<i class="bi bi-arrow-repeat spin"></i> Sedang memindai dan menyelaraskan jaringan, router MikroTik, dan sistem billing...';
+
+    try {
+      const endpoint = autoRepair ? '/admin/api/self-heal/run' : '/admin/api/self-heal/diagnose';
+      const res = await fetch(endpoint, { method: autoRepair ? 'POST' : 'GET' });
+      const data = await res.json();
+
+      if (data.success && data.result) {
+        const r = data.result;
+        let html = `<div style="margin-bottom:8px;"><strong>Hasil ${autoRepair ? 'Perbaikan Otomatis' : 'Pemindaian'}:</strong> Selesai dalam ${r.durationMs || 0}ms. Ditemukan: <span class="badge" style="background:#f59e0b; color:#fff; padding:2px 6px; border-radius:4px;">${r.stats.anomaliesFound}</span>, Diperbaiki: <span class="badge" style="background:#22c55e; color:#fff; padding:2px 6px; border-radius:4px;">${r.stats.anomaliesRepaired}</span></div>`;
+
+        if (r.repairs && r.repairs.length > 0) {
+          html += '<div style="color:#4ade80; margin-bottom:6px;"><strong>Perbaikan yang dieksekusi:</strong><ul style="margin:4px 0 8px 16px; padding:0;">';
+          r.repairs.forEach(rep => { html += `<li>${rep}</li>`; });
+          html += '</ul></div>';
+        }
+
+        if (r.issues && r.issues.length > 0 && !autoRepair) {
+          html += '<div style="color:#fde047; margin-bottom:6px;"><strong>Anomali yang ditemukan:</strong><ul style="margin:4px 0 8px 16px; padding:0;">';
+          r.issues.forEach(iss => { html += `<li>${iss.description || iss}</li>`; });
+          html += '</ul></div>';
+        }
+
+        if (r.warnings && r.warnings.length > 0) {
+          html += '<div style="color:#cbd5e1; font-size:11px;"><em>Catatan: ' + r.warnings.join('; ') + '</em></div>';
+        }
+
+        if (r.stats.anomaliesFound === 0) {
+          html += '<div style="color:#38bdf8;"><i class="bi bi-check-circle"></i> Seluruh status pelanggan dan router MikroTik sudah sinkron sempurna. Tidak ada anomali yang perlu diperbaiki.</div>';
+        }
+
+        resultContent.innerHTML = html;
+      } else {
+        resultContent.innerHTML = `<span style="color:#f87171;">Gagal: ${data.error || 'Terjadi kesalahan sistem'}</span>`;
+      }
+    } catch (err) {
+      resultContent.innerHTML = `<span style="color:#f87171;">Error: ${err.message}</span>`;
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origText;
+    }
+  }
+
+  // AI Security Watchdog Functions
+  async function loadSecurityWatchdogStatus() {
+    const area = document.getElementById('securityStatusArea');
+    const content = document.getElementById('securityStatusContent');
+    area.style.display = 'block';
+    content.innerHTML = '<i class="bi bi-arrow-repeat spin"></i> Mengambil status keamanan...';
+
+    try {
+      const res = await fetch('/admin/api/security/status');
+      const json = await res.json();
+      if (json.success && json.data) {
+        const d = json.data;
+        const appBlocked = d.appBlockedIps || d.activeBlockedIps || [];
+        const mtIps = d.mikrotikBlockedIps || [];
+        const mtMacs = d.mikrotikBlockedMacs || [];
+        const hasBlocks = appBlocked.length > 0 || mtIps.length > 0 || mtMacs.length > 0;
+        const isWarning = d.status === 'warning' || d.status === 'guarded' || hasBlocks;
+        const autoBlockOn = !d.policy || d.policy.autoBlockEnabled !== false;
+
+        let html = `<div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <span>Status Sistem:</span>
+          <span class="badge" style="background:${isWarning ? '#ef4444' : '#22c55e'}; color:#fff; font-weight:700; padding:3px 8px; border-radius:4px;">
+            ${isWarning ? 'WASPADA / ADA BLOKIR AKTIF' : 'AMAN (NORMAL)'}
+          </span>
+          <span class="badge" style="background:${autoBlockOn ? '#0284c7' : '#64748b'}; color:#fff; font-weight:600; padding:3px 8px; border-radius:4px;">
+            Auto-Block: ${autoBlockOn ? 'AKTIF' : 'NONAKTIF'}
+          </span>
+        </div>`;
+
+        if (mtIps.length > 0) {
+          html += '<div style="margin-top:8px;"><strong>IP Diblokir di MikroTik (Firewall Address-List):</strong><ul style="margin:4px 0 8px 16px; padding:0;">';
+          mtIps.forEach(item => {
+            const safeAddr = String(item.address || '').replace(/'/g, "\\'");
+            const safeRouter = item.router ? ` [${item.router}]` : '';
+            const safeTimeout = item.timeout && item.timeout !== '-' ? ` • Sisa: ${item.timeout}` : '';
+            const rid = item.routerId ? item.routerId : 'null';
+            html += `<li style="margin-bottom:4px;"><code>${item.address}</code> <span style="color:#94a3b8;font-size:11px;">(${item.list}${safeRouter}${safeTimeout})</span> <button class="btn btn-xs" style="padding:1px 8px; font-size:10px; margin-left:6px; background:#dc2626; color:#fff; border:none; border-radius:4px; cursor:pointer;" onclick="unblockSecurityTarget('${safeAddr}', ${rid})">Buka Blokir</button></li>`;
+          });
+          html += '</ul></div>';
+        }
+
+        if (mtMacs.length > 0) {
+          html += '<div style="margin-top:8px;"><strong>MAC Diblokir di MikroTik (Hotspot IP-Binding):</strong><ul style="margin:4px 0 8px 16px; padding:0;">';
+          mtMacs.forEach(item => {
+            const safeMac = String(item.mac || '').replace(/'/g, "\\'");
+            const safeRouter = item.router ? ` [${item.router}]` : '';
+            const rid = item.routerId ? item.routerId : 'null';
+            html += `<li style="margin-bottom:4px;"><code>${item.mac}</code> <span style="color:#94a3b8;font-size:11px;">(IP: ${item.address || '-'}${safeRouter})</span> <button class="btn btn-xs" style="padding:1px 8px; font-size:10px; margin-left:6px; background:#dc2626; color:#fff; border:none; border-radius:4px; cursor:pointer;" onclick="unblockSecurityTarget('${safeMac}', ${rid})">Buka Blokir</button></li>`;
+          });
+          html += '</ul></div>';
+        }
+
+        if (appBlocked.length > 0) {
+          html += '<div style="margin-top:8px;"><strong>IP Diblokir di Portal Aplikasi:</strong><ul style="margin:4px 0 8px 16px; padding:0;">';
+          appBlocked.forEach(item => {
+            const safeIp = String(item.ip || '').replace(/'/g, "\\'");
+            html += `<li style="margin-bottom:4px;"><code>${item.ip}</code> (Tersisa ${item.remainingSeconds} detik) <button class="btn btn-xs" style="padding:1px 8px; font-size:10px; margin-left:6px; background:#475569; color:#fff; border:none; border-radius:4px; cursor:pointer;" onclick="unblockSecurityTarget('${safeIp}', null)">Buka Blokir</button></li>`;
+          });
+          html += '</ul></div>';
+        }
+
+        if (!hasBlocks) {
+          html += '<div style="color:#94a3b8;">Tidak ada IP atau MAC yang sedang diblokir di MikroTik maupun Portal.</div>';
+        }
+
+        html += `<div style="margin-top:10px; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <input id="manualUnblockInput" type="text" placeholder="Ketik IP atau MAC untuk buka blokir manual..." style="padding:4px 8px; font-size:12px; border-radius:4px; border:1px solid #475569; background:#0f172a; color:#f8fafc; min-width:240px;">
+          <button type="button" class="btn btn-xs" style="padding:5px 10px; font-size:11px; background:#0ea5e9; color:#fff; border:none; border-radius:4px; cursor:pointer;" onclick="manualUnblockSecurity()">Buka Blokir Manual</button>
+        </div>`;
+
+        if (d.recentAlerts && d.recentAlerts.length > 0) {
+          html += '<div style="margin-top:10px;"><strong>Log Insiden Terakhir:</strong><ul style="margin:4px 0 0 16px; padding:0;">';
+          d.recentAlerts.slice(0, 5).forEach(alert => {
+            html += `<li>[${alert.created_at}] <strong>${alert.action}</strong>: ${alert.details || '-'}</li>`;
+          });
+          html += '</ul></div>';
+        }
+
+        content.innerHTML = html;
+      } else {
+        content.innerHTML = '<span style="color:#f87171;">Gagal mengambil status keamanan</span>';
+      }
+    } catch (err) {
+      content.innerHTML = `<span style="color:#f87171;">Error: ${err.message}</span>`;
+    }
+  }
+
+  async function unblockSecurityTarget(target, routerId = null) {
+    if (!target) return;
+    if (!confirm(`Buka blokir ${target} di MikroTik & Portal?`)) return;
+    try {
+      const res = await fetch('/admin/api/security/unblock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target, ip: target, routerId })
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert(data.message);
+        loadSecurityWatchdogStatus();
+      } else {
+        alert('Gagal: ' + data.message);
+      }
+    } catch (e) {
+      alert('Error: ' + e.message);
+    }
+  }
+
+  function unblockSecurityIp(ip) {
+    return unblockSecurityTarget(ip, null);
+  }
+
+  function manualUnblockSecurity() {
+    const inp = document.getElementById('manualUnblockInput');
+    const val = inp ? inp.value.trim() : '';
+    if (!val) {
+      alert('Masukkan IP atau MAC address terlebih dahulu.');
+      return;
+    }
+    unblockSecurityTarget(val, null);
+  }
+
+  async function testSecurityVoiceAlert() {
+    const btn = document.getElementById('btnTestSecurityAlert');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Mengirim simulasi...';
+
+    try {
+      const res = await fetch('/admin/api/security/test-alert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ip: '192.168.1.99' })
+      });
+      const data = await res.json();
+      if (data.success) {
+        loadSecurityWatchdogStatus();
+      } else {
+        alert('Gagal tes alert: ' + (data.error || 'Error'));
+      }
+    } catch (e) {
+      alert('Error: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = orig;
     }
   }
 

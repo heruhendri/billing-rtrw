@@ -21,10 +21,11 @@ let acctSocket = null;
 let isRunning = false;
 
 /**
- * Mencari Secret NAS berdasarkan IP NAS
+ * Mencari Secret NAS berdasarkan IP NAS.
+ * Hanya mengizinkan NAS yang terdaftar di tabel radius_nas (atau loopback/default jika radius_nas kosong).
  */
 function getNasSecret(nasIp) {
-  const defaultSecret = getSetting('radius_secret', 'secret123');
+  const defaultSecret = String(getSetting('radius_secret', '') || '').trim();
   const cleanIp = String(nasIp || '').replace(/^::ffff:/, '').trim();
   try {
     const nasRow = db.prepare(`
@@ -36,10 +37,47 @@ function getNasSecret(nasIp) {
     if (nasRow && nasRow.secret) {
       return nasRow.secret;
     }
+
+    // Jika tabel radius_nas sudah memiliki entri NAS spesifik, tolak IP tak dikenal (fail-closed)
+    const nasCount = db.prepare('SELECT COUNT(*) AS cnt FROM radius_nas WHERE is_active = 1').get()?.cnt || 0;
+    if (nasCount > 0) {
+      return null;
+    }
   } catch (err) {
     logger.error(`[RADIUS] Error getNasSecret: ${err.message}`);
+    return null;
   }
-  return defaultSecret;
+  // Hanya izinkan fallback ke defaultSecret jika belum ada NAS terdaftar dan secret telah dikonfigurasi
+  if (defaultSecret && (cleanIp === '127.0.0.1' || cleanIp === '::1' || cleanIp.startsWith('10.') || cleanIp.startsWith('192.168.'))) {
+    return defaultSecret;
+  }
+  return null;
+}
+
+/**
+ * Resolve RADIUS Profile aktif berdasarkan prioritas:
+ * 1. customers.radius_profile_id (override per pelanggan)
+ * 2. packages.radius_profile_id (mapping paket -> profile)
+ * 3. Cocokkan nama profile dengan nama paket / nama profile voucher
+ */
+function resolveRadiusProfile(customerProfileId, packageProfileId, fallbackName) {
+  try {
+    if (customerProfileId) {
+      const p = db.prepare(`SELECT * FROM radius_profiles WHERE id = ? AND is_active = 1 LIMIT 1`).get(customerProfileId);
+      if (p) return p;
+    }
+    if (packageProfileId) {
+      const p = db.prepare(`SELECT * FROM radius_profiles WHERE id = ? AND is_active = 1 LIMIT 1`).get(packageProfileId);
+      if (p) return p;
+    }
+    if (fallbackName && String(fallbackName).trim()) {
+      const p = db.prepare(`SELECT * FROM radius_profiles WHERE LOWER(name) = LOWER(?) AND is_active = 1 LIMIT 1`).get(String(fallbackName).trim());
+      if (p) return p;
+    }
+  } catch (err) {
+    logger.error(`[RADIUS] Error resolveRadiusProfile: ${err.message}`);
+  }
+  return null;
 }
 
 /**
@@ -53,8 +91,9 @@ function findUserCredentials(username) {
   try {
     const cust = db.prepare(`
       SELECT c.id, c.name, c.pppoe_username, c.pppoe_password, c.status, c.static_ip, c.pppoe_remote_address, c.package_id,
-             c.hotspot_username, c.hotspot_password,
-             p.name as package_name, p.speed_up, p.speed_down, p.speed_up_upto, p.speed_down_upto
+             c.radius_profile_id, c.hotspot_username, c.hotspot_password,
+             p.name as package_name, p.radius_profile_id as package_radius_profile_id,
+             p.speed_up, p.speed_down, p.speed_up_upto, p.speed_down_upto
       FROM customers c
       LEFT JOIN packages p ON p.id = c.package_id
       WHERE c.pppoe_username = ? OR c.hotspot_username = ? OR c.name = ? OR c.phone = ?
@@ -78,6 +117,7 @@ function findUserCredentials(username) {
       }
 
       const staticIp = (cust.static_ip && cust.static_ip.trim()) || (cust.pppoe_remote_address && cust.pppoe_remote_address.trim()) || '';
+      const radiusProfile = resolveRadiusProfile(cust.radius_profile_id, cust.package_radius_profile_id, cust.package_name);
 
       return {
         type: 'customer',
@@ -90,7 +130,8 @@ function findUserCredentials(username) {
         speedDown: cust.speed_down || 0,
         speedUpUpto: cust.speed_up_upto || 0,
         speedDownUpto: cust.speed_down_upto || 0,
-        packageName: cust.package_name || ''
+        packageName: cust.package_name || '',
+        radiusProfile
       };
     }
   } catch (err) {
@@ -104,6 +145,7 @@ function findUserCredentials(username) {
     `).get(cleanUsername);
 
     if (voucher) {
+      const radiusProfile = resolveRadiusProfile(null, null, voucher.profile_name);
       return {
         type: 'voucher',
         id: voucher.code,
@@ -114,7 +156,8 @@ function findUserCredentials(username) {
         speedDown: 0,
         speedUpUpto: 0,
         speedDownUpto: 0,
-        packageName: voucher.profile_name || ''
+        packageName: voucher.profile_name || '',
+        radiusProfile
       };
     }
   } catch (err) {
@@ -130,6 +173,10 @@ function findUserCredentials(username) {
 function handleAuthMessage(msg, rinfo) {
   const nasIp = rinfo.address;
   const secret = getNasSecret(nasIp);
+  if (!secret) {
+    logger.warn(`[RADIUS Auth] Paket ditolak dari NAS tidak terdaftar: ${nasIp}:${rinfo.port}`);
+    return;
+  }
 
   let reqPacket;
   try {
@@ -236,16 +283,19 @@ function handleAuthMessage(msg, rinfo) {
 
   // 3. Cek Batasan Sesi Login Ganda (Simultaneous-Use / Multi-Login)
   const limitSimultaneous = getSetting('radius_limit_simultaneous', '1') === '1';
+  const profileSharedUsers = user.radiusProfile && Number(user.radiusProfile.shared_users) > 0
+    ? Number(user.radiusProfile.shared_users)
+    : 1;
   if (limitSimultaneous) {
     const activeSession = db.prepare(`
       SELECT COUNT(1) as c FROM radius_accounting
       WHERE username = ? AND status_type IN (1, 3)
         AND session_id NOT LIKE 'auth-%'
-        AND updated_at >= datetime('now', '-15 minutes')
+        AND updated_at >= datetime('now', 'localtime', '-15 minutes')
     `).get(username)?.c || 0;
 
-    if (activeSession >= 1) {
-      logger.warn(`[RADIUS Auth] Reject '${username}' - Sesi aktif ganda terdeteksi (User sudah online)`);
+    if (activeSession >= profileSharedUsers) {
+      logger.warn(`[RADIUS Auth] Reject '${username}' - Sesi aktif (${activeSession}/${profileSharedUsers}) mencapai batas`);
       sendAuthResponse(CODES.ACCESS_REJECT, reqPacket, [], secret, rinfo);
       return;
     }
@@ -261,12 +311,16 @@ function handleAuthMessage(msg, rinfo) {
   const ipPoolEnabled = getSetting('radius_ip_pool_enabled', '1') === '1';
   const ipPoolStart = getSetting('radius_ip_pool_start', '10.10.10.2');
   const ipPoolEnd = getSetting('radius_ip_pool_end', '10.10.10.254');
-  const framedPool = getSetting('radius_framed_pool', 'pool-pppoe');
+  const profileFramedPool = user.radiusProfile && String(user.radiusProfile.framed_pool || '').trim();
+  const framedPool = profileFramedPool || getSetting('radius_framed_pool', 'pool-pppoe');
 
   let allocatedIp = null;
   if (user.staticIp) {
     responseAttrs.push({ type: ATTR_TYPES.FRAMED_IP_ADDRESS, value: user.staticIp, isIp: true });
     responseAttrs.push({ type: ATTR_TYPES.FRAMED_IP_NETMASK, value: '255.255.255.255', isIp: true });
+  } else if (profileFramedPool) {
+    // Jika profile RADIUS punya IP Pool MikroTik khusus, prioritaskan Framed-Pool profile
+    responseAttrs.push({ type: ATTR_TYPES.FRAMED_POOL, value: profileFramedPool });
   } else if (ipPoolEnabled && ipPoolStart && ipPoolEnd) {
     allocatedIp = allocateDynamicIp(username, ipPoolStart, ipPoolEnd, nasIp);
     if (allocatedIp) {
@@ -282,7 +336,9 @@ function handleAuthMessage(msg, rinfo) {
 
   // Atribut Rate Limit (Mikrotik-Rate-Limit) & Mikrotik-Group (Profile)
   const defaultRateLimit = getSetting('radius_default_rate_limit', '5M/10M');
-  const rateLimitStr = formatRateLimit(user.speedUp, user.speedDown, defaultRateLimit, user.speedUpUpto || 0, user.speedDownUpto || 0);
+  const profileRateLimit = user.radiusProfile && String(user.radiusProfile.rate_limit || '').trim();
+  const rateLimitStr = profileRateLimit
+    || formatRateLimit(user.speedUp, user.speedDown, defaultRateLimit, user.speedUpUpto || 0, user.speedDownUpto || 0);
   if (rateLimitStr) {
     responseAttrs.push({
       type: ATTR_TYPES.VENDOR_SPECIFIC,
@@ -290,17 +346,19 @@ function handleAuthMessage(msg, rinfo) {
       vendorType: MIKROTIK_VSAS.RATE_LIMIT,
       value: rateLimitStr
     });
-    logger.info(`[RADIUS Auth] Rate-limit '${rateLimitStr}' dikirim untuk '${username}'`);
+    logger.info(`[RADIUS Auth] ${user.radiusProfile ? `Profile '${user.radiusProfile.name}' -> ` : ''}Rate-limit '${rateLimitStr}' dikirim untuk '${username}'`);
   }
 
-  // Kirimkan nama paket / profile ke MikroTik via Mikrotik-Group hanya jika diset & valid
+  // Kirimkan Mikrotik-Group jika diset di Profile RADIUS atau jika radius_send_group aktif
   const sendGroup = getSetting('radius_send_group', '0') === '1';
-  if (sendGroup && user.packageName) {
+  const groupName = (user.radiusProfile && String(user.radiusProfile.mikrotik_group || '').trim())
+    || (sendGroup ? String((user.radiusProfile && user.radiusProfile.name) || user.packageName || '').trim() : '');
+  if (groupName) {
     responseAttrs.push({
       type: ATTR_TYPES.VENDOR_SPECIFIC,
       vendorId: MIKROTIK_VENDOR_ID,
       vendorType: MIKROTIK_VSAS.GROUP,
-      value: String(user.packageName).trim()
+      value: groupName
     });
   }
 
@@ -347,6 +405,10 @@ function sendAuthResponse(code, reqPacket, attributes, secret, rinfo) {
 function handleAcctMessage(msg, rinfo) {
   const nasIp = rinfo.address;
   const secret = getNasSecret(nasIp);
+  if (!secret) {
+    logger.warn(`[RADIUS Acct] Paket ditolak dari NAS tidak terdaftar: ${nasIp}:${rinfo.port}`);
+    return;
+  }
 
   let reqPacket;
   try {
@@ -693,7 +755,7 @@ function getOnlineSessions() {
       FROM radius_accounting ra
       LEFT JOIN customers c ON (c.pppoe_username = ra.username OR c.name = ra.username)
       WHERE ra.status_type IN (1, 3)
-        AND ra.updated_at >= datetime('now', '-24 hours')
+        AND ra.updated_at >= datetime('now', 'localtime', '-24 hours')
       ORDER BY ra.updated_at DESC LIMIT 200
     `).all();
   } catch (e) {

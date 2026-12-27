@@ -5,6 +5,7 @@ const db = require('../config/database');
 const { getSetting, getSettings } = require('../config/settingsManager');
 const sidebarMenuSvc = require('../services/sidebarMenuService');
 const customerDevice = require('../services/customerDeviceService');
+const acsServerSvc = require('../services/acsServerService');
 const mikrotikSvc = require('../services/mikrotikService');
 const fs = require('fs');
 const path = require('path');
@@ -208,6 +209,54 @@ function describeAddWanTask(task) {
     return name || 'Task ACS';
 }
 
+function buildTr069LanWlanBindings(lanPortsArray, wlanSsidsArray, options = {}) {
+    const fullPaths = [];
+    const lanShort = [];
+    const wlanShort = [];
+
+    for (const p of (lanPortsArray || [])) {
+        const item = String(p || '').trim();
+        if (item.startsWith('InternetGatewayDevice.')) {
+            fullPaths.push(item);
+            const m = item.match(/LANEthernetInterfaceConfig\.(\d+)/i);
+            if (m) lanShort.push(`LAN${m[1]}`);
+        } else {
+            const num = item.replace(/\D/g, '');
+            if (num) {
+                fullPaths.push(`InternetGatewayDevice.LANDevice.1.LANEthernetInterfaceConfig.${num}`);
+                lanShort.push(`LAN${num}`);
+            }
+        }
+    }
+
+    for (const s of (wlanSsidsArray || [])) {
+        const item = String(s || '').trim();
+        if (item.startsWith('InternetGatewayDevice.')) {
+            fullPaths.push(item);
+            const m = item.match(/WLANConfiguration\.(\d+)/i);
+            if (m) wlanShort.push(`SSID${m[1]}`);
+        } else {
+            const num = item.replace(/\D/g, '');
+            if (num) {
+                fullPaths.push(`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${num}`);
+                wlanShort.push(`SSID${num}`);
+            }
+        }
+    }
+
+    // Khusus ZTE F670L: tambahkan WAN interface path ke interface binding jika tersedia
+    if (options.wanInterfacePath) {
+        fullPaths.push(options.wanInterfacePath);
+    }
+
+    const uniqueFullPaths = Array.from(new Set(fullPaths));
+    return {
+        fullPathsString: uniqueFullPaths.join(','),
+        lanShortString: Array.from(new Set(lanShort)).join(','),
+        wlanShortString: Array.from(new Set(wlanShort)).join(',')
+    };
+}
+
 function buildBuiltinAddWanWorkflow({
     mode,
     parsedVlan,
@@ -221,20 +270,28 @@ function buildBuiltinAddWanWorkflow({
     wifiPass24,
     wifiSsid5,
     wifiPass5,
-    manufacturer,
+    manufacturer = '',
+    model = '',
     wlanConfig,
     workflowMeta
 }) {
     const isPppoe = mode === 'pppoe';
     const connectionType = isPppoe ? 'WANPPPConnection' : 'WANIPConnection';
-    const lanPortsArray = normalizeSelectionArray(lanPorts);
-    const wlanSsidsArray = normalizeSelectionArray(wlanSsids);
     const baseConnPath = `InternetGatewayDevice.WANDevice.1.WANConnectionDevice.{{wanDeviceInstance}}.${connectionType}.{{wanConnectionInstance}}`;
     const followup = [];
 
+    const mfg = String(manufacturer || '').toLowerCase();
+    const mdl = String(model || '').toLowerCase();
+    const isFiberhome = mfg.includes('fiberhome') || mfg.includes('fh') || mdl.includes('an5506') || mdl.includes('hg6');
+    const isF670L = mdl.includes('f670');
+
+    // 1. ConnectionType & Enable (sesuai petunjuk menambahkan_wan.txt)
+    // Mode Bridge: PPPoE_Bridged pada slot PPP, IP_Bridged pada slot IP
+    // Mode PPPoE: IP_Routed (atau PPPoE_Routed untuk Fiberhome)
+    const connMode = isPppoe ? (isFiberhome ? 'PPPoE_Routed' : 'IP_Routed') : (isPppoe ? 'PPPoE_Bridged' : 'IP_Bridged');
     const baseParamValues = [
         [`${baseConnPath}.Enable`, true, 'xsd:boolean'],
-        [`${baseConnPath}.ConnectionType`, isPppoe ? 'IP_Routed' : 'Bridged', 'xsd:string']
+        [`${baseConnPath}.ConnectionType`, connMode, 'xsd:string']
     ];
 
     if (isPppoe) {
@@ -243,36 +300,74 @@ function buildBuiltinAddWanWorkflow({
             [`${baseConnPath}.Username`, pppoeUser, 'xsd:string'],
             [`${baseConnPath}.Password`, pppoePass, 'xsd:string']
         );
+    } else {
+        baseParamValues.push(
+            [`${baseConnPath}.NATEnabled`, false, 'xsd:boolean']
+        );
     }
+
+    // 2. ServiceList (INTERNET / TR069,INTERNET sesuai petunjuk menambahkan_wan.txt)
+    const serviceList = isPppoe ? (isFiberhome ? 'TR069,INTERNET' : 'INTERNET') : 'INTERNET';
+    baseParamValues.push(
+        [`${baseConnPath}.ServiceList`, serviceList, 'xsd:string']
+    );
 
     followup.push(...buildSingleParamTasks(baseParamValues));
 
+    // 3. Port & Interface Binding (Format Full TR-069 Path sesuai petunjuk menambahkan_wan.txt)
+    const lanPortsArray = normalizeSelectionArray(lanPorts);
+    const wlanSsidsArray = normalizeSelectionArray(wlanSsids);
+    const bindings = buildTr069LanWlanBindings(lanPortsArray, wlanSsidsArray, {
+        wanInterfacePath: isF670L ? baseConnPath : null
+    });
+
     const vendorParamValues = [];
-    if (manufacturer.includes('huawei')) {
+
+    // ServiceList vendor variants
+    vendorParamValues.push(
+        [`${baseConnPath}.X_CMCC_ServiceList`, serviceList, 'xsd:string'],
+        [`${baseConnPath}.X_CT-COM_ServiceList`, serviceList, 'xsd:string'],
+        [`${baseConnPath}.X_CU_ServiceList`, serviceList, 'xsd:string'],
+        [`${baseConnPath}.X_BROADCOM_COM_ServiceList`, serviceList, 'xsd:string']
+    );
+
+    // Multi-vendor Interface Binding
+    if (bindings.fullPathsString) {
+        vendorParamValues.push(
+            [`${baseConnPath}.X_CMCC_LanInterface`, bindings.fullPathsString, 'xsd:string'],
+            [`${baseConnPath}.X_CT-COM_LanInterface`, bindings.fullPathsString, 'xsd:string'],
+            [`${baseConnPath}.X_CU_LanInterface`, bindings.fullPathsString, 'xsd:string'],
+            [`${baseConnPath}.X_BROADCOM_COM_Default_Bind`, bindings.fullPathsString, 'xsd:string']
+        );
+    }
+
+    if (mfg.includes('huawei')) {
         vendorParamValues.push(
             [`${baseConnPath}.X_HW_VLAN`, parsedVlan, 'xsd:unsignedInt'],
             [`${baseConnPath}.X_HW_VLANID`, parsedVlan, 'xsd:unsignedInt'],
             [`${baseConnPath}.X_HW_VLANMark`, true, 'xsd:boolean'],
             [`${baseConnPath}.X_HW_WANMode`, isPppoe ? 'WAN_PPPOE' : 'WAN_BRIDGE', 'xsd:string']
         );
-        if (lanPortsArray.length > 0) {
-            vendorParamValues.push([`${baseConnPath}.X_HW_LANBind`, lanPortsArray.join(','), 'xsd:string']);
+        if (bindings.lanShortString) {
+            vendorParamValues.push([`${baseConnPath}.X_HW_LANBind`, bindings.lanShortString, 'xsd:string']);
         }
-        if (wlanSsidsArray.length > 0) {
-            vendorParamValues.push([`${baseConnPath}.X_HW_SSIDBind`, wlanSsidsArray.join(','), 'xsd:string']);
+        if (bindings.wlanShortString) {
+            vendorParamValues.push([`${baseConnPath}.X_HW_SSIDBind`, bindings.wlanShortString, 'xsd:string']);
         }
-    } else if (manufacturer.includes('zte')) {
+    } else if (mfg.includes('zte') || mfg.includes('ciot') || mfg.includes('cmdc')) {
         vendorParamValues.push(
             [`${baseConnPath}.VLANIDMark`, parsedVlan, 'xsd:unsignedInt'],
             [`${baseConnPath}.VLANID`, parsedVlan, 'xsd:unsignedInt'],
             [`${baseConnPath}.X_ZTE_VLAN`, parsedVlan, 'xsd:unsignedInt'],
-            [`${baseConnPath}.VLANMode`, 1, 'xsd:unsignedInt']
+            [`${baseConnPath}.VLANMode`, 1, 'xsd:unsignedInt'],
+            [`${baseConnPath}.X_CMCC_VLANIDMark`, parsedVlan, 'xsd:unsignedInt'],
+            [`${baseConnPath}.X_CMCC_VLANMode`, 1, 'xsd:unsignedInt']
         );
-        if (lanPortsArray.length > 0) {
-            vendorParamValues.push([`${baseConnPath}.X_ZTE_LANBind`, lanPortsArray.join(','), 'xsd:string']);
+        if (bindings.lanShortString) {
+            vendorParamValues.push([`${baseConnPath}.X_ZTE_LANBind`, bindings.lanShortString, 'xsd:string']);
         }
-        if (wlanSsidsArray.length > 0) {
-            vendorParamValues.push([`${baseConnPath}.X_ZTE_SSIDBind`, wlanSsidsArray.join(','), 'xsd:string']);
+        if (bindings.wlanShortString) {
+            vendorParamValues.push([`${baseConnPath}.X_ZTE_SSIDBind`, bindings.wlanShortString, 'xsd:string']);
         }
     } else {
         vendorParamValues.push(
@@ -284,6 +379,7 @@ function buildBuiltinAddWanWorkflow({
 
     followup.push(...buildSingleParamTasks(vendorParamValues));
 
+    // 4. DHCP Server LAN
     followup.push({
         name: 'setParameterValues',
         payload: {
@@ -305,6 +401,7 @@ function buildBuiltinAddWanWorkflow({
         verifyNames.push(`${baseConnPath}.Username`, `${baseConnPath}.NATEnabled`);
     }
 
+    // 5. Wi-Fi Configuration & Security Mode (BeaconType: 11i / None sesuai petunjuk menambahkan_wan.txt)
     const wifiParamValues = [];
     const wlanObj = wlanConfig || {};
     if (toBool(configureWifi)) {
@@ -313,20 +410,42 @@ function buildBuiltinAddWanWorkflow({
             verifyNames.push('InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID');
             if (wifiPass24) {
                 wifiParamValues.push(
+                    ['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.BeaconType', '11i', 'xsd:string'],
+                    ['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.IEEE11iAuthenticationMode', 'PSKAuthentication', 'xsd:string'],
+                    ['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.IEEE11iEncryptionModes', 'AESEncryption', 'xsd:string'],
+                    ['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.WPAAuthenticationMode', 'PSKAuthentication', 'xsd:string'],
                     ['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.PreSharedKey.1.PreSharedKey', wifiPass24, 'xsd:string'],
+                    ['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.PreSharedKey.1.KeyPassphrase', wifiPass24, 'xsd:string'],
                     ['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.KeyPassphrase', wifiPass24, 'xsd:string']
+                );
+            } else {
+                wifiParamValues.push(
+                    ['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.BeaconType', 'None', 'xsd:string'],
+                    ['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.BasicEncryptionModes', 'None', 'xsd:string'],
+                    ['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.BasicAuthenticationMode', 'None', 'xsd:string']
                 );
             }
         }
 
-        const fiveGIndex = wlanObj['5'] ? '5' : (wlanObj['2'] ? '2' : null);
+        const fiveGIndex = wlanObj['5'] ? '5' : (wlanObj['6'] ? '6' : null);
         if (fiveGIndex && wifiSsid5) {
             wifiParamValues.push([`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.SSID`, wifiSsid5, 'xsd:string']);
             verifyNames.push(`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.SSID`);
             if (wifiPass5) {
                 wifiParamValues.push(
+                    [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.BeaconType`, '11i', 'xsd:string'],
+                    [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.IEEE11iAuthenticationMode`, 'PSKAuthentication', 'xsd:string'],
+                    [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.IEEE11iEncryptionModes`, 'AESEncryption', 'xsd:string'],
+                    [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.WPAAuthenticationMode`, 'PSKAuthentication', 'xsd:string'],
                     [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.PreSharedKey.1.PreSharedKey`, wifiPass5, 'xsd:string'],
+                    [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.PreSharedKey.1.KeyPassphrase`, wifiPass5, 'xsd:string'],
                     [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.KeyPassphrase`, wifiPass5, 'xsd:string']
+                );
+            } else {
+                wifiParamValues.push(
+                    [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.BeaconType`, 'None', 'xsd:string'],
+                    [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.BasicEncryptionModes`, 'None', 'xsd:string'],
+                    [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.BasicAuthenticationMode`, 'None', 'xsd:string']
                 );
             }
         }
@@ -364,11 +483,16 @@ function getNestedValue(obj, path) {
             if (!current) return null;
             current = current[part];
         }
-        if (current && typeof current === 'object' && '_value' in current) {
-            return current._value;
-        }
-        if (current && typeof current === 'object' && current.hasOwnProperty('_value')) {
-            return current._value;
+        if (current && typeof current === 'object') {
+            if ('_value' in current) {
+                let val = current._value;
+                while (val && typeof val === 'object' && '_value' in val) {
+                    val = val._value;
+                }
+                return (typeof val === 'object' && val !== null) ? null : val;
+            }
+            // Node parameter GenieACS tanpa _value (misal {_object:false, _writable:true})
+            return null;
         }
         return current;
     } catch (e) {
@@ -447,8 +571,18 @@ function getWildcardMatches(device, path) {
         
         if (index === parts.length) {
             let val = current;
-            if (typeof current === 'object' && '_value' in current) {
-                val = current._value;
+            if (typeof current === 'object' && current !== null) {
+                if ('_value' in current) {
+                    val = current._value;
+                    while (val && typeof val === 'object' && '_value' in val) {
+                        val = val._value;
+                    }
+                } else if ('_object' in current || '_writable' in current) {
+                    val = null;
+                }
+            }
+            if (typeof val === 'object' && val !== null) {
+                val = null;
             }
             results.push({
                 path: currentPathParts.join('.'),
@@ -486,12 +620,20 @@ function getDeviceParameterValue(device, keys, filterFn) {
     for (const key of keys) {
         const matches = getWildcardMatches(device, key);
         for (const match of matches) {
+            let val = match.value;
+            if (val === null || val === undefined) continue;
+            if (typeof val === 'object') {
+                if ('_value' in val) val = val._value;
+                else continue;
+            }
+            if (val === null || val === undefined || typeof val === 'object') continue;
+
             if (filterFn) {
-                if (filterFn(match.path, match.value, device)) {
-                    return match.value;
+                if (filterFn(match.path, val, device)) {
+                    return val;
                 }
-            } else if (match.value !== undefined && match.value !== null && match.value !== '') {
-                return match.value;
+            } else if (val !== '') {
+                return val;
             }
         }
     }
@@ -499,8 +641,26 @@ function getDeviceParameterValue(device, keys, filterFn) {
 }
 
 function extractPppoeIp(d) {
-    const ip = getDeviceParameterValue(d, PPPOE_IP_KEYS, (matchedPath, value, device) => {
-        if (!value || value === '0.0.0.0' || value === '-') return false;
+    if (!d) return '-';
+    // 1. Cek VirtualParameters dari GenieACS
+    const vpKeys = [
+        'VirtualParameters.pppoeIP',
+        'VirtualParameters.pppIP',
+        'VirtualParameters.WanIP',
+        'VirtualParameters.IPTR069',
+        'VirtualParameters.pppoe_ip'
+    ];
+    for (const k of vpKeys) {
+        let val = getNestedValue(d, k);
+        if (val && typeof val === 'object' && '_value' in val) val = val._value;
+        if (typeof val === 'string' && val.trim() && val.trim() !== '-' && val.trim() !== '0.0.0.0' && val.trim() !== 'N/A') {
+            return val.trim();
+        }
+    }
+
+    // 2. Cek TR-069 tree parameters
+    const rawIp = getDeviceParameterValue(d, PPPOE_IP_KEYS, (matchedPath, value, device) => {
+        if (!value || typeof value !== 'string' || value === '0.0.0.0' || value === '-') return false;
         
         if (matchedPath.includes('WANPPPConnection.')) {
             const connectionTypePath = matchedPath.replace('ExternalIPAddress', 'ConnectionType');
@@ -512,14 +672,39 @@ function extractPppoeIp(d) {
         return true;
     });
     
-    if (ip) return ip;
-    if (d._ip && d._ip !== '-' && d._ip !== '0.0.0.0') return d._ip;
+    let ip = rawIp;
+    if (ip && typeof ip === 'object' && '_value' in ip) ip = ip._value;
+    if (typeof ip === 'string' && ip.trim() && ip.trim() !== '-' && ip.trim() !== '0.0.0.0') {
+        return ip.trim();
+    }
+    if (typeof d._ip === 'string' && d._ip.trim() && d._ip.trim() !== '-' && d._ip.trim() !== '0.0.0.0') {
+        return d._ip.trim();
+    }
     return '-';
 }
 
 function extractPppoeUser(d) {
-    const user = getDeviceParameterValue(d, PPPOE_USER_KEYS, (matchedPath, value, device) => {
-        if (!value || value === '-') return false;
+    if (!d) return '-';
+    // 1. Cek VirtualParameters dari GenieACS
+    const vpKeys = [
+        'VirtualParameters.pppoeUsername2',
+        'VirtualParameters.pppoeUsername',
+        'VirtualParameters.pppUsername',
+        'VirtualParameters.PPPoEUser',
+        'VirtualParameters.pppoe_username',
+        'VirtualParameters.username'
+    ];
+    for (const k of vpKeys) {
+        let val = getNestedValue(d, k);
+        if (val && typeof val === 'object' && '_value' in val) val = val._value;
+        if (typeof val === 'string' && val.trim() && val.trim() !== '-' && val.trim() !== 'N/A') {
+            return val.trim();
+        }
+    }
+
+    // 2. Cek TR-069 tree parameters
+    const rawUser = getDeviceParameterValue(d, PPPOE_USER_KEYS, (matchedPath, value, device) => {
+        if (!value || typeof value !== 'string' || value === '-') return false;
         
         if (matchedPath.includes('WANPPPConnection.')) {
             const connectionTypePath = matchedPath.replace('Username', 'ConnectionType');
@@ -530,8 +715,13 @@ function extractPppoeUser(d) {
         }
         return true;
     });
-    
-    return user || '-';
+
+    let user = rawUser;
+    if (user && typeof user === 'object' && '_value' in user) user = user._value;
+    if (typeof user === 'string' && user.trim() && user.trim() !== '-' && user.trim() !== 'undefined' && user.trim() !== 'null') {
+        return user.trim();
+    }
+    return '-';
 }
 
 function formatUptime(seconds) {
@@ -566,6 +756,10 @@ const PPPOE_UPTIME_KEYS = [
 ];
 
 function extractPppoeUptime(d) {
+    const vpVal = getNestedValue(d, 'VirtualParameters.getpppuptime') ||
+                  getNestedValue(d, 'VirtualParameters.uptimeDevice');
+    if (vpVal && typeof vpVal === 'string' && vpVal.trim() && vpVal !== '-') return vpVal.trim();
+
     let uptimeVal = getDeviceParameterValue(d, PPPOE_UPTIME_KEYS, (matchedPath, value, device) => {
         if (value === undefined || value === null || value === '' || value === '-') return false;
         
@@ -601,42 +795,130 @@ function extractPppoeUptime(d) {
 }
 
 function formatRxPower(val) {
-    if (val === undefined || val === null || val === '-' || val === '') return '-';
-    const num = parseFloat(val);
-    if (isNaN(num)) return val;
-    if (num > 0) {
-        const dbVal = 30 + (Math.log10(num * Math.pow(10, -7)) * 10);
-        return (Math.ceil(dbVal * 100) / 100).toFixed(2);
+    if (val === undefined || val === null || val === '-' || val === '' || val === 'N/A') return '-';
+    const raw = parseFloat(val);
+    if (isNaN(raw)) return String(val);
+    if (raw === 0 || raw >= 65535) return 'LOS';
+    // Format dBm langsung (misal: -17.08 s/d -49.99)
+    if (raw < 0 && raw > -50) {
+        return raw.toFixed(2);
     }
-    return String(num);
+    // Format 0.01 dBm (misal: -2240 -> -22.40 dBm)
+    if (raw <= -50) {
+        return (raw / 100).toFixed(2);
+    }
+    // Format CTC EPON/GPON standar 0.1 uW (misal ZTE/CIOT/Fiberhome/Huawei: 59 -> -22.29 dBm)
+    if (raw > 0) {
+        const dbm = 30 + (Math.log10(raw * 1e-7) * 10);
+        return (Math.round(dbm * 100) / 100).toFixed(2);
+    }
+    return String(raw);
 }
 
 function extractRxPower(d) {
-    let rxPower = '-';
-    for (const path of RX_POWER_PATHS) {
-        const val = getNestedValue(d, path);
-        if (val && val !== '-') {
-            rxPower = val;
-            break;
+    // 1. Cek VirtualParameters GenieACS terlebih dahulu (hasil kalkulasi optimal dari server)
+    const vpKeys = ['VirtualParameters.RXPower', 'VirtualParameters.redaman', 'VirtualParameters.rx_power', 'VirtualParameters.RxPower'];
+    for (const k of vpKeys) {
+        const val = getNestedValue(d, k);
+        if (val !== undefined && val !== null && val !== '' && val !== '-' && val !== 'N/A') {
+            return formatRxPower(val);
         }
     }
-    return formatRxPower(rxPower);
+
+    // 2. Cek standard TR-069 paths
+    for (const path of RX_POWER_PATHS) {
+        const val = getNestedValue(d, path);
+        if (val !== undefined && val !== null && val !== '' && val !== '-' && val !== 'N/A') {
+            return formatRxPower(val);
+        }
+    }
+
+    // 3. Fallback scan: cari properti apapun yang mengandung nama RXPower
+    const matches = getWildcardMatches(d, 'InternetGatewayDevice.WANDevice.*.*.*');
+    for (const m of matches) {
+        if (m.path && m.path.toLowerCase().includes('rxpower') && m.value !== undefined && m.value !== null && m.value !== '') {
+            return formatRxPower(m.value);
+        }
+    }
+
+    return '-';
 }
 
 function extractSsid(d) {
+    // 1. Cek VirtualParameters
+    const vpVal = getNestedValue(d, 'VirtualParameters.WlanSSID');
+    if (vpVal !== undefined && vpVal !== null) {
+        const str = (typeof vpVal === 'object' ? (vpVal._value ?? '') : vpVal).toString().trim();
+        if (str && str !== '-' && str !== '[object Object]') return str;
+    }
+
+    // 2. Cek TR-069
     const SSID_PATHS = [
         'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID',
-        'Device.WiFi.SSID.1.SSID',
-        'Device.WiFi.SSID.2.SSID'
+        'Device.WiFi.SSID.1.SSID'
     ];
     for (const path of SSID_PATHS) {
         const val = getNestedValue(d, path);
-        if (val && val !== '-' && val !== '') return val;
+        if (val !== undefined && val !== null) {
+            let str = '';
+            if (typeof val === 'object') {
+                if (val._value !== undefined && val._value !== null) {
+                    str = String(val._value).trim();
+                }
+            } else {
+                str = String(val).trim();
+            }
+            if (str && str !== '-' && str !== '' && str !== '[object Object]') return str;
+        }
     }
     return '-';
 }
 
+function extractWlanPassword(d) {
+    const vpVal = getNestedValue(d, 'VirtualParameters.WlanPassword');
+    if (vpVal !== undefined && vpVal !== null) {
+        const str = (typeof vpVal === 'object' ? (vpVal._value ?? '') : vpVal).toString().trim();
+        if (str && str !== '-' && str !== '[object Object]') return str;
+    }
+
+    const passKeys = [
+        'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.KeyPassphrase',
+        'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.PreSharedKey.1.KeyPassphrase',
+        'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.PreSharedKey.1.PreSharedKey'
+    ];
+    for (const path of passKeys) {
+        const val = getNestedValue(d, path);
+        if (val !== undefined && val !== null) {
+            let str = '';
+            if (typeof val === 'object') {
+                if (val._value !== undefined && val._value !== null) {
+                    str = String(val._value).trim();
+                }
+            } else {
+                str = String(val).trim();
+            }
+            if (str && str !== '-' && str !== '' && str !== '[object Object]') return str;
+        }
+    }
+    return '-';
+}
+
+function extractConnectedClients(d) {
+    const val = getNestedValue(d, 'VirtualParameters.activedevices') ??
+                getNestedValue(d, 'VirtualParameters.userconnected') ??
+                getNestedValue(d, 'VirtualParameters.getAssociation') ??
+                getNestedValue(d, 'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.TotalAssociations');
+    if (val !== undefined && val !== null && val !== '') {
+        const count = parseInt(val, 10);
+        return isNaN(count) ? null : count;
+    }
+    return null;
+}
+
 function extractSoftwareVersion(d) {
+    const vpVal = getNestedValue(d, 'VirtualParameters.softwareVersion');
+    if (vpVal && typeof vpVal === 'string' && vpVal.trim()) return vpVal.trim();
+
     const SW_PATHS = [
         'InternetGatewayDevice.DeviceInfo.SoftwareVersion',
         'Device.DeviceInfo.SoftwareVersion'
@@ -650,7 +932,10 @@ function extractSoftwareVersion(d) {
 
 function extractUptime(d) {
     const UPTIME_PATHS = [
+        'VirtualParameters.getpppuptime',
+        'VirtualParameters.uptimeDevice',
         'VirtualParameters.getdeviceuptime',
+        'VirtualParameters.uptime',
         'InternetGatewayDevice.DeviceInfo.UpTime',
         'Device.DeviceInfo.UpTime'
     ];
@@ -851,21 +1136,85 @@ async function getLANHosts(deviceId, serverConfig) {
 // DEVICE FETCH HELPERS
 // ============================================
 
+const ACS_DEVICE_PROJECTION = [
+    '_id',
+    '_lastInform',
+    '_ip',
+    '_tags',
+    '_deviceId._Manufacturer',
+    '_deviceId._ProductClass',
+    '_deviceId._SerialNumber',
+    'VirtualParameters',
+    'InternetGatewayDevice.WANDevice',
+    'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1',
+    'InternetGatewayDevice.DeviceInfo.SoftwareVersion',
+    'InternetGatewayDevice.DeviceInfo.UpTime',
+    'Device.WiFi.SSID.1',
+    'Device.DeviceInfo.UpTime'
+].join(',');
+
+function mapAcsDeviceData(d, server, sessionsMap = new Map()) {
+    let pppoeUser = extractPppoeUser(d);
+    if (typeof pppoeUser !== 'string') {
+        pppoeUser = (pppoeUser && typeof pppoeUser === 'object' && pppoeUser._value) ? String(pppoeUser._value).trim() : '-';
+    }
+    pppoeUser = String(pppoeUser || '-').trim();
+
+    const rxPower = extractRxPower(d);
+    const ip = extractPppoeIp(d);
+    const ssid = extractSsid(d);
+    const wlanPassword = extractWlanPassword(d);
+    const uptime = extractUptime(d);
+    const connectedClients = extractConnectedClients(d);
+    const rawCustomerName = getNestedValue(d, 'VirtualParameters.CustomerName') || 
+                            getNestedValue(d, 'VirtualParameters.customer_name') || 
+                            '-';
+    const customerName = (typeof rawCustomerName === 'string') ? rawCustomerName : (rawCustomerName && rawCustomerName._value ? String(rawCustomerName._value) : '-');
+
+    const lastInform = d._lastInform;
+    const isOnline = (lastInform && (Date.now() - new Date(lastInform).getTime() < 900000)) ||
+                     (pppoeUser && pppoeUser !== '-' && pppoeUser !== 'N/A' && sessionsMap.has(pppoeUser.toLowerCase()));
+
+    let tags = [];
+    if (Array.isArray(d._tags)) tags = d._tags;
+    else if (typeof d._tags === 'string' && d._tags.trim()) tags = [d._tags.trim()];
+
+    return {
+        id: String(d._id || ''),
+        sn: String(d._deviceId?._SerialNumber || d._id || '-'),
+        last_inform: lastInform,
+        isOnline: Boolean(isOnline),
+        manufacturer: String(d._deviceId?._Manufacturer || '-'),
+        model: String(d._deviceId?._ProductClass || '-'),
+        customer_name: customerName,
+        customerName: customerName,
+        rx_power: String(rxPower || '-'),
+        pppoe_user: pppoeUser,
+        pppoeUser: pppoeUser,
+        ip: String(ip || '-'),
+        pppoe_ip: String(ip || '-'),
+        wlan_ssid: String(ssid || '-'),
+        wlan_password: String(wlanPassword || '-'),
+        connected_clients: connectedClients,
+        uptime: String(uptime || '-'),
+        tags: tags,
+        acs_server_name: server?.name || 'Default ACS',
+        acs_server_id: server?.id || 'legacy'
+    };
+}
+
 async function fetchDevicesFromACS(server, vParams = [], paths = {}, options = {}) {
     const { page = 1, limit = null, activeSessionsMap = null } = options;
     try {
         const baseUrl = normalizeUrl(server.url);
-        // Gabungkan proyeksi dasar dengan path pencarian
-        let projection = '_id,_lastInform,_ip,_deviceId._Manufacturer,_deviceId._ProductClass,_deviceId._SerialNumber,VirtualParameters,InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1';
-        
-        const params = { projection };
+        const params = { projection: ACS_DEVICE_PROJECTION };
         if (limit !== null) {
             params.limit = limit + 1;
             params.skip = (page - 1) * limit;
         }
 
         const response = await axios.get(`${baseUrl}/devices`, {
-            ...getAxiosConfig(server),
+            ...getAxiosConfig(server, 5000),
             params
         });
 
@@ -873,43 +1222,9 @@ async function fetchDevicesFromACS(server, vParams = [], paths = {}, options = {
 
         const hasMore = limit !== null && response.data.length > limit;
         const devicesData = hasMore ? response.data.slice(0, limit) : response.data;
-
         const sessionsMap = activeSessionsMap || (await mikrotikSvc.getActivePppoeSessionsMap().catch(() => new Map()));
 
-        const devices = devicesData.map(d => {
-            // Fallback PPPoE
-            let pppoeUser = extractPppoeUser(d);
-
-            // Fallback RX Power
-            let rxPower = extractRxPower(d);
-
-            // Fallback IP
-            let ip = extractPppoeIp(d);
-
-            // Customer Name
-            const customerName = getNestedValue(d, 'VirtualParameters.CustomerName') || 
-                                getNestedValue(d, 'VirtualParameters.customer_name') || 
-                                '-';
-
-            const isOnline = (d._lastInform && (Date.now() - new Date(d._lastInform).getTime() < 900000)) ||
-                             (pppoeUser && pppoeUser !== '-' && sessionsMap.has(pppoeUser.toLowerCase()));
-
-            return {
-                id: d._id,
-                sn: d._deviceId?._SerialNumber || d._id,
-                last_inform: d._lastInform,
-                isOnline: isOnline,
-                manufacturer: d._deviceId?._Manufacturer || '-',
-                model: d._deviceId?._ProductClass || '-',
-                customer_name: customerName,
-                rx_power: rxPower,
-                pppoe_user: pppoeUser,
-                ip: ip,
-                acs_server_name: server.name,
-                acs_server_id: server.id
-            };
-        });
-
+        const devices = devicesData.map(d => mapAcsDeviceData(d, server, sessionsMap));
         return { server, devices, hasMore };
     } catch (err) {
         console.error(`[fetchDevicesFromACS] Error on ${server.name}:`, err.message);
@@ -923,7 +1238,7 @@ function enrichDevicesWithCustomerNames(devices) {
     let customers = [];
     try {
         customers = db.prepare(`
-            SELECT id, name, genieacs_tag, pppoe_username, hotspot_username, static_ip
+            SELECT id, name, genieacs_tag, pppoe_username, hotspot_username, static_ip, wifi_ssid, mac_address
             FROM customers
         `).all();
     } catch (e) {
@@ -935,61 +1250,76 @@ function enrichDevicesWithCustomerNames(devices) {
     const byPppoe = new Map();
     const byHotspot = new Map();
     const byIp = new Map();
+    const bySsid = new Map();
+    const byMac = new Map();
 
     for (const c of customers) {
         if (!c.name) continue;
         const name = String(c.name).trim();
-        if (c.genieacs_tag) byTag.set(String(c.genieacs_tag).trim().toLowerCase(), name);
-        if (c.pppoe_username) byPppoe.set(String(c.pppoe_username).trim().toLowerCase(), name);
-        if (c.hotspot_username) byHotspot.set(String(c.hotspot_username).trim().toLowerCase(), name);
-        if (c.static_ip) byIp.set(String(c.static_ip).trim().toLowerCase(), name);
+        const info = { id: c.id, name };
+        if (c.genieacs_tag) byTag.set(String(c.genieacs_tag).trim().toLowerCase(), info);
+        if (c.pppoe_username) byPppoe.set(String(c.pppoe_username).trim().toLowerCase(), info);
+        if (c.hotspot_username) byHotspot.set(String(c.hotspot_username).trim().toLowerCase(), info);
+        if (c.static_ip) byIp.set(String(c.static_ip).trim().toLowerCase(), info);
+        if (c.wifi_ssid) bySsid.set(String(c.wifi_ssid).trim().toLowerCase(), info);
+        if (c.mac_address) byMac.set(String(c.mac_address).trim().toLowerCase().replace(/[:-]/g, ''), info);
     }
 
     return devices.map(d => {
-        let matchedName = null;
+        let matched = null;
 
         // 1. PPPoE Username Match
         const pppUser = String(d.pppoe_user || d.pppoeUser || d.pppoeUsername || '').trim().toLowerCase();
         if (pppUser && pppUser !== '-' && pppUser !== 'n/a' && byPppoe.has(pppUser)) {
-            matchedName = byPppoe.get(pppUser);
+            matched = byPppoe.get(pppUser);
         }
 
         // 2. Serial Number, Device ID, or Tags Match
-        if (!matchedName) {
+        if (!matched) {
             const sn = String(d.sn || d.serialNumber || '').trim().toLowerCase();
             const devId = String(d.id || d.phone || '').trim().toLowerCase();
-            if (sn && byTag.has(sn)) matchedName = byTag.get(sn);
-            else if (devId && byTag.has(devId)) matchedName = byTag.get(devId);
+            if (sn && byTag.has(sn)) matched = byTag.get(sn);
+            else if (devId && byTag.has(devId)) matched = byTag.get(devId);
             else if (Array.isArray(d.tags)) {
                 for (const t of d.tags) {
                     const tagKey = String(t || '').trim().toLowerCase();
                     if (byTag.has(tagKey)) {
-                        matchedName = byTag.get(tagKey);
+                        matched = byTag.get(tagKey);
                         break;
                     }
                 }
             }
         }
 
-        // 3. Hotspot Username Match
-        if (!matchedName && pppUser && byHotspot.has(pppUser)) {
-            matchedName = byHotspot.get(pppUser);
-        }
-
-        // 4. IP Address Match
-        if (!matchedName) {
-            const ip = String(d.ip || d.pppoe_ip || d.pppoeIP || '').trim().toLowerCase();
-            if (ip && ip !== '-' && byIp.has(ip)) {
-                matchedName = byIp.get(ip);
+        // 3. Wi-Fi SSID Match
+        if (!matched && d.wlan_ssid && d.wlan_ssid !== '-') {
+            const ssidLower = String(d.wlan_ssid).trim().toLowerCase();
+            if (bySsid.has(ssidLower)) {
+                matched = bySsid.get(ssidLower);
             }
         }
 
-        const finalName = matchedName || (d.customer_name && d.customer_name !== '-' ? d.customer_name : (d.customerName && d.customerName !== '-' ? d.customerName : '-'));
+        // 4. IP Address Match
+        if (!matched) {
+            const ip = String(d.ip || d.pppoe_ip || d.pppoeIP || '').trim().toLowerCase();
+            if (ip && ip !== '-' && byIp.has(ip)) {
+                matched = byIp.get(ip);
+            }
+        }
+
+        // 5. Hotspot Match
+        if (!matched && pppUser && byHotspot.has(pppUser)) {
+            matched = byHotspot.get(pppUser);
+        }
+
+        const finalName = matched ? matched.name : (d.customer_name && d.customer_name !== '-' ? d.customer_name : '-');
+        const customerId = matched ? matched.id : (d.customer_id || null);
 
         return {
             ...d,
             customer_name: finalName,
-            customerName: finalName
+            customerName: finalName,
+            customer_id: customerId
         };
     });
 }
@@ -1008,19 +1338,26 @@ router.get('/', async (req, res) => {
         const activeServers = acsServers.length > 0 ? acsServers :
             (legacyACS.acs_url ? [{ id: 'legacy', name: 'Default ACS', url: legacyACS.acs_url, username: legacyACS.acs_user, password: legacyACS.acs_pass }] : []);
 
-        const selectedAcsId = req.query.acs || (activeServers[0]?.id);
+        const selectedAcsId = req.query.acs || 'all';
         const targetServers = selectedAcsId && selectedAcsId !== 'all' ? activeServers.filter(s => String(s.id) === String(selectedAcsId)) : activeServers;
 
         let allDevices = [];
         if (targetServers.length > 0) {
             if (searchQuery) {
-                // Search mode: query devices with search filter
+                // Search mode: query devices with search filter across all GenieACS VirtualParameters & identifiers
                 const query = JSON.stringify({
                     $or: [
+                        { '_id': { $regex: searchQuery, $options: 'i' } },
                         { '_deviceId._SerialNumber': { $regex: searchQuery, $options: 'i' } },
+                        { 'VirtualParameters.pppoeUsername2': { $regex: searchQuery, $options: 'i' } },
+                        { 'VirtualParameters.pppoeUsername': { $regex: searchQuery, $options: 'i' } },
+                        { 'VirtualParameters.pppUsername': { $regex: searchQuery, $options: 'i' } },
+                        { 'VirtualParameters.pppoeIP': { $regex: searchQuery, $options: 'i' } },
+                        { 'VirtualParameters.pppIP': { $regex: searchQuery, $options: 'i' } },
+                        { 'VirtualParameters.WlanSSID': { $regex: searchQuery, $options: 'i' } },
                         { 'VirtualParameters.CustomerName': { $regex: searchQuery, $options: 'i' } },
                         { 'VirtualParameters.customer_name': { $regex: searchQuery, $options: 'i' } },
-                        { 'VirtualParameters.PPPoEUser': { $regex: searchQuery, $options: 'i' } },
+                        { '_ip': { $regex: searchQuery, $options: 'i' } },
                         { '_tags': searchQuery }
                     ]
                 });
@@ -1029,39 +1366,12 @@ router.get('/', async (req, res) => {
                     try {
                         const baseUrl = normalizeUrl(server.url);
                         const response = await axios.get(`${baseUrl}/devices`, {
-                            ...getAxiosConfig(server),
-                            params: { query }
+                            ...getAxiosConfig(server, 5000),
+                            params: { query, projection: ACS_DEVICE_PROJECTION }
                         });
                         
                         if (Array.isArray(response.data)) {
-                            const devices = response.data.map(d => {
-                                 let rxPower = extractRxPower(d);
-                                
-                                let pppoeUser = extractPppoeUser(d);
-                                
-                                let ip = extractPppoeIp(d);
-                                
-                                const customerName = getNestedValue(d, 'VirtualParameters.CustomerName') ||
-                                                    getNestedValue(d, 'VirtualParameters.customer_name') || '-';
-                                
-                                const isOnline = (d._lastInform && (Date.now() - new Date(d._lastInform).getTime() < 900000)) ||
-                                                 (pppoeUser && pppoeUser !== '-' && activeSessionsMap.has(pppoeUser.toLowerCase()));
-                                
-                                return {
-                                    id: d._id,
-                                    sn: d._deviceId?._SerialNumber || d._id,
-                                    last_inform: d._lastInform,
-                                    isOnline: isOnline,
-                                    manufacturer: d._deviceId?._Manufacturer || '-',
-                                    model: d._deviceId?._ProductClass || '-',
-                                    rx_power: rxPower,
-                                    pppoe_ip: ip,
-                                    pppoe_user: pppoeUser,
-                                    customer_name: customerName,
-                                    acs_server_id: server.id,
-                                    acs_server_name: server.name
-                                };
-                            });
+                            const devices = response.data.map(d => mapAcsDeviceData(d, server, activeSessionsMap));
                             allDevices = allDevices.concat(devices);
                         }
                     } catch (err) {
@@ -1085,7 +1395,10 @@ router.get('/', async (req, res) => {
                 String(d.id || '').toLowerCase().includes(qLower) ||
                 String(d.customer_name || '').toLowerCase().includes(qLower) ||
                 String(d.pppoe_user || '').toLowerCase().includes(qLower) ||
-                String(d.ip || d.pppoe_ip || '').toLowerCase().includes(qLower)
+                String(d.ip || d.pppoe_ip || '').toLowerCase().includes(qLower) ||
+                String(d.wlan_ssid || '').toLowerCase().includes(qLower) ||
+                String(d.manufacturer || '').toLowerCase().includes(qLower) ||
+                String(d.model || '').toLowerCase().includes(qLower)
             );
         }
 
@@ -1113,55 +1426,103 @@ router.get('/', async (req, res) => {
     }
 });
 
-router.get('/search', async (req, res, next) => {
-    req.url = '/';
-    return router.handle(req, res, next);
+router.get('/search', async (req, res) => {
+    const params = new URLSearchParams();
+    if (req.query.q) params.set('q', req.query.q);
+    if (req.query.acs) params.set('acs', req.query.acs);
+    if (req.query.router_id) params.set('router_id', req.query.router_id);
+    const qs = params.toString();
+    return res.redirect(`/admin/acs${qs ? '?' + qs : ''}`);
 });
 
 router.get('/device/:deviceId', async (req, res) => {
     try {
         const acsId = String(req.query.acsId || req.query.acs || '').trim() || null;
-        const deviceToken = String(req.params.deviceId || '');
+        const deviceToken = String(req.params.deviceId || '').trim();
 
-        const legacyData = await customerDevice.getCustomerDeviceData(deviceToken);
-        if (legacyData && legacyData.phone) {
-            const isOnline = String(legacyData.status || '').toLowerCase() === 'online';
-            const clients = Array.isArray(legacyData.connectedUsers) ? legacyData.connectedUsers : [];
-            return res.render('admin/acs_device', {
-                user: req.session,
-                device: legacyData,
-                clients,
-                isOnline,
-                acsId: acsId || 'legacy',
-                acsName: 'Default ACS',
-                currentPage: 'acs_pro'
-            });
+        // 1. Jika acsId spesifik diberikan, langsung cari berdasarkan _id yang persis di server tersebut
+        let server = null;
+        let deviceData = null;
+        if (acsId && acsId !== 'all') {
+            const targetServers = getACSServers(acsId);
+            if (targetServers.length > 0) {
+                server = targetServers[0];
+                const baseUrl = normalizeUrl(server.url);
+                try {
+                    const response = await axios.get(`${baseUrl}/devices`, {
+                        ...getAxiosConfig(server),
+                        params: {
+                            query: JSON.stringify({ _id: deviceToken }),
+                            projection: '_id,_lastInform,_deviceId,_registered,_ip,_tags,_events,VirtualParameters,InternetGatewayDevice,Device'
+                        }
+                    });
+                    if (Array.isArray(response.data) && response.data.length > 0) {
+                        deviceData = response.data.find(d => String(d._id) === deviceToken) || null;
+                    }
+                } catch (e) {
+                    logger.debug(`[ACS] Direct _id lookup on ${server.name} failed: ${e.message}`);
+                }
+            }
         }
 
-        const servers = getACSServers(acsId);
-        if (servers.length === 0) return res.status(404).send('ACS Server not found');
-
-        const server = servers[0];
-        const baseUrl = normalizeUrl(server.url);
-        const deviceId = deviceToken;
-
-        const response = await axios.get(`${baseUrl}/devices`, {
-            ...getAxiosConfig(server),
-            params: {
-                query: JSON.stringify({ _id: deviceId }),
-                projection: '_id,_lastInform,_deviceId,_registered,_ip,_tags,_events,VirtualParameters,InternetGatewayDevice'
+        // 2. Fallback: coba cari di semua server ACS berdasarkan _id eksak
+        if (!deviceData) {
+            const allServers = getACSServers();
+            for (const s of allServers) {
+                if (server && String(s.id) === String(server.id)) continue;
+                try {
+                    const baseUrl = normalizeUrl(s.url);
+                    const response = await axios.get(`${baseUrl}/devices`, {
+                        ...getAxiosConfig(s),
+                        params: {
+                            query: JSON.stringify({ _id: deviceToken }),
+                            projection: '_id,_lastInform,_deviceId,_registered,_ip,_tags,_events,VirtualParameters,InternetGatewayDevice,Device'
+                        }
+                    });
+                    if (Array.isArray(response.data) && response.data.length > 0) {
+                        const exact = response.data.find(d => String(d._id) === deviceToken);
+                        if (exact) {
+                            deviceData = exact;
+                            server = s;
+                            break;
+                        }
+                    }
+                } catch (_) {}
             }
-        });
+        }
 
-        const deviceData = Array.isArray(response.data) && response.data.length > 0 ? response.data[0] : null;
-        if (!deviceData) return res.status(404).send('Device not found');
+        // 3. Fallback terakhir jika token bukan _id (misal tag pelanggan / PPPoE / nomor HP)
+        if (!deviceData) {
+            const legacyData = await customerDevice.getCustomerDeviceData(deviceToken);
+            if (legacyData && legacyData.phone) {
+                const isOnline = String(legacyData.status || '').toLowerCase() === 'online';
+                const clients = Array.isArray(legacyData.connectedUsers) ? legacyData.connectedUsers : [];
+                return res.render('admin/acs_device', {
+                    user: req.session,
+                    device: legacyData,
+                    clients,
+                    isOnline,
+                    acsId: acsId || 'legacy',
+                    acsName: server ? server.name : 'Default ACS',
+                    currentPage: 'acs_pro'
+                });
+            }
+            return res.status(404).send('Device not found');
+        }
 
-        let pppoeUser = extractPppoeUser(deviceData);
+        if (!server) {
+            const servers = getACSServers(acsId);
+            if (servers.length === 0) return res.status(404).send('ACS Server not found');
+            server = servers[0];
+        }
+
+        let rawUser = extractPppoeUser(deviceData);
+        let pppoeUser = (typeof rawUser === 'string' ? rawUser : (rawUser && rawUser._value ? String(rawUser._value) : '-')).trim();
         const activeSessionsMap = await mikrotikSvc.getActivePppoeSessionsMap().catch(() => new Map());
 
         const lastInform = deviceData._lastInform;
         const isOnline = (lastInform && (Date.now() - new Date(lastInform).getTime() < 900000)) ||
-                         (pppoeUser && pppoeUser !== '-' && activeSessionsMap.has(pppoeUser.toLowerCase()));
+                         (pppoeUser && pppoeUser !== '-' && pppoeUser !== 'N/A' && activeSessionsMap.has(pppoeUser.toLowerCase()));
 
         // Fallbacks for detail page using the same logic as listing
         let rxPower = extractRxPower(deviceData);
@@ -1185,6 +1546,7 @@ router.get('/device/:deviceId', async (req, res) => {
         res.render('admin/acs_device', {
             user: req.session,
             device: {
+                id: deviceData._id,
                 phone: deviceData._id,
                 serialNumber: deviceData._deviceId?._SerialNumber || deviceData._id,
                 model: deviceData._deviceId?._ProductClass || '-',
@@ -1440,6 +1802,53 @@ router.post('/api/bulk/delete', requireAdmin, async (req, res) => {
     }
 });
 
+// POST /admin/acs/api/builtin/migrate-url
+router.post('/api/builtin/migrate-url', requireAdmin, async (req, res) => {
+    try {
+        const { targetMode, deviceIds, newUrl, username, password, periodicInterval, confirmText } = req.body || {};
+        const mode = targetMode === 'all' ? 'all' : 'selected';
+        if (mode === 'all' && String(confirmText || '').trim().toUpperCase() !== 'MIGRASI') {
+            return res.status(400).json({
+                success: false,
+                message: 'Untuk mengubah semua ONU sekaligus, ketik MIGRASI pada kolom konfirmasi.'
+            });
+        }
+        const result = acsServerSvc.queueAcsUrlMigration({
+            targetMode: mode,
+            deviceIds: Array.isArray(deviceIds) ? deviceIds : [],
+            newUrl,
+            username,
+            password,
+            periodicInterval
+        });
+        if (!result.success) {
+            return res.status(400).json(result);
+        }
+        res.json(result);
+    } catch (e) {
+        res.status(500).json({ success: false, message: e.message });
+    }
+});
+
+// GET /admin/acs/api/builtin/migrate-url/status
+router.get('/api/builtin/migrate-url/status', requireAdmin, (req, res) => {
+    try {
+        const limit = Number(req.query.limit) || 100;
+        res.json(acsServerSvc.getAcsUrlMigrationStatus(limit));
+    } catch (e) {
+        res.status(500).json({ success: false, message: e.message });
+    }
+});
+
+// POST /admin/acs/api/builtin/migrate-url/cancel-pending
+router.post('/api/builtin/migrate-url/cancel-pending', requireAdmin, (req, res) => {
+    try {
+        res.json(acsServerSvc.cancelPendingAcsUrlMigrations());
+    } catch (e) {
+        res.status(500).json({ success: false, message: e.message });
+    }
+});
+
 
 // POST /admin/acs/api/sync/all
 router.post('/api/sync/all', requireAdmin, async (req, res) => {
@@ -1515,6 +1924,53 @@ router.get('/api/wifi-settings/:deviceId', requireAdmin, async (req, res) => {
         res.json({ success: true, bands });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+// POST /admin/acs/api/device/:deviceId/ssid
+router.post('/api/device/:deviceId/ssid', requireAdmin, express.json(), async (req, res) => {
+    try {
+        const { deviceId } = req.params;
+        const ssid = String(req.body.ssid || '').trim();
+        if (!ssid || ssid.length < 2) {
+            return res.status(400).json({ success: false, message: 'Nama WiFi (SSID) minimal 2 karakter' });
+        }
+
+        const ok = await customerDevice.updateSSID(deviceId, ssid);
+        if (ok) {
+            try {
+                const cust = db.prepare('SELECT id, phone, name FROM customers WHERE id = ? OR pppoe_username = ? OR genieacs_tag = ? OR onu_sn = ?').get(deviceId, deviceId, deviceId, deviceId);
+                if (cust) {
+                    db.prepare('UPDATE customers SET wifi_ssid = ? WHERE id = ?').run(ssid, cust.id);
+                }
+            } catch (_) {}
+
+            return res.json({ success: true, message: `Nama WiFi (SSID) berhasil diubah menjadi "${ssid}"` });
+        }
+
+        return res.status(500).json({ success: false, message: 'Gagal mengubah SSID di modem. Pastikan perangkat aktif.' });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+// POST /admin/acs/api/device/:deviceId/password
+router.post('/api/device/:deviceId/password', requireAdmin, express.json(), async (req, res) => {
+    try {
+        const { deviceId } = req.params;
+        const password = String(req.body.password || '').trim();
+        if (!password || password.length < 8) {
+            return res.status(400).json({ success: false, message: 'Sandi WiFi minimal 8 karakter' });
+        }
+
+        const ok = await customerDevice.updatePassword(deviceId, password);
+        if (ok) {
+            return res.json({ success: true, message: 'Sandi WiFi berhasil diperbarui di modem' });
+        }
+
+        return res.status(500).json({ success: false, message: 'Gagal mengubah sandi WiFi di modem. Pastikan perangkat aktif.' });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: err.message });
     }
 });
 
@@ -1669,6 +2125,7 @@ router.post('/api/add-wan/:deviceId', requireAdmin, async (req, res) => {
         if (!deviceData) return res.json({ success: false, message: 'CPE/Device tidak ditemukan di GenieACS' });
         
         const manufacturer = (deviceData._deviceId?._Manufacturer || deviceData._deviceId?.Manufacturer || '').toLowerCase();
+        const model = (deviceData._deviceId?._ProductClass || '').toLowerCase();
         const wlanConfig = deviceData.InternetGatewayDevice?.LANDevice?.['1']?.WLANConfiguration || {};
         const isBuiltinServer = String(server.id || '').trim() === 'builtin' || baseUrl === 'local';
 
@@ -1688,6 +2145,7 @@ router.post('/api/add-wan/:deviceId', requireAdmin, async (req, res) => {
                 wifiSsid5,
                 wifiPass5,
                 manufacturer,
+                model,
                 wlanConfig,
                 workflowMeta: {
                     workflowId,
@@ -1722,95 +2180,173 @@ router.post('/api/add-wan/:deviceId', requireAdmin, async (req, res) => {
             objectName: `InternetGatewayDevice.WANDevice.1.WANConnectionDevice.${nextInstance}.${connectionType}.`
         }, config);
 
-        const paramValues = [];
-        const baseConnPath = `InternetGatewayDevice.WANDevice.1.WANConnectionDevice.${nextInstance}.${connectionType}.1`;
-        paramValues.push([`${baseConnPath}.Enable`, true, 'xsd:boolean']);
+        const mfg = manufacturer.toLowerCase();
+        const mdl = model.toLowerCase();
+        const isFiberhome = mfg.includes('fiberhome') || mfg.includes('fh') || mdl.includes('an5506') || mdl.includes('hg6');
+        const isF670L = mdl.includes('f670');
 
+        const baseConnPath = `InternetGatewayDevice.WANDevice.1.WANConnectionDevice.${nextInstance}.${connectionType}.1`;
+        const coreParamValues = [];
+        coreParamValues.push([`${baseConnPath}.Enable`, true, 'xsd:boolean']);
+
+        // 1. ConnectionType, NAT, & Credentials (sesuai petunjuk menambahkan_wan.txt)
         if (normalizedMode === 'pppoe') {
-            paramValues.push(
-                [`${baseConnPath}.ConnectionType`, 'IP_Routed', 'xsd:string'],
+            const connMode = isFiberhome ? 'PPPoE_Routed' : 'IP_Routed';
+            coreParamValues.push(
+                [`${baseConnPath}.ConnectionType`, connMode, 'xsd:string'],
                 [`${baseConnPath}.NATEnabled`, true, 'xsd:boolean'],
                 [`${baseConnPath}.Username`, trimmedPppoeUser, 'xsd:string'],
                 [`${baseConnPath}.Password`, trimmedPppoePass, 'xsd:string']
             );
         } else {
-            paramValues.push([`${baseConnPath}.ConnectionType`, 'Bridged', 'xsd:string']);
+            // Mode Bridge: PPPoE_Bridged jika pada WANPPPConnection, IP_Bridged jika WANIPConnection
+            const bridgeMode = connectionType === 'WANPPPConnection' ? 'PPPoE_Bridged' : 'IP_Bridged';
+            coreParamValues.push(
+                [`${baseConnPath}.ConnectionType`, bridgeMode, 'xsd:string'],
+                [`${baseConnPath}.NATEnabled`, false, 'xsd:boolean']
+            );
         }
 
-        axios.post(`${baseUrl}/devices/${encodeURIComponent(deviceId)}/tasks`, {
+        // 2. ServiceList (INTERNET / TR069,INTERNET sesuai petunjuk menambahkan_wan.txt)
+        const serviceList = normalizedMode === 'pppoe' ? (isFiberhome ? 'TR069,INTERNET' : 'INTERNET') : 'INTERNET';
+        coreParamValues.push(
+            [`${baseConnPath}.ServiceList`, serviceList, 'xsd:string']
+        );
+
+        // Kirim core parameter dahulu
+        await axios.post(`${baseUrl}/devices/${encodeURIComponent(deviceId)}/tasks`, {
             name: 'setParameterValues',
-            parameterValues: [[`InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.DHCPServerEnable`, toBool(dhcp), 'xsd:boolean']]
+            parameterValues: coreParamValues
         }, config).catch(() => {});
 
+        // 3. Port & Interface Binding (Format Full TR-069 Path sesuai petunjuk menambahkan_wan.txt)
         const lanPortsArray = normalizeSelectionArray(lanPorts);
         const wlanSsidsArray = normalizeSelectionArray(wlanSsids);
-        if (manufacturer.includes('huawei')) {
-            paramValues.push(
+        const bindings = buildTr069LanWlanBindings(lanPortsArray, wlanSsidsArray, {
+            wanInterfacePath: isF670L ? baseConnPath : null
+        });
+
+        const vendorParamValues = [];
+        // ServiceList varian vendor
+        vendorParamValues.push(
+            [`${baseConnPath}.X_CMCC_ServiceList`, serviceList, 'xsd:string'],
+            [`${baseConnPath}.X_CT-COM_ServiceList`, serviceList, 'xsd:string'],
+            [`${baseConnPath}.X_CU_ServiceList`, serviceList, 'xsd:string'],
+            [`${baseConnPath}.X_BROADCOM_COM_ServiceList`, serviceList, 'xsd:string']
+        );
+
+        // Binding multi-vendor (Full Path)
+        if (bindings.fullPathsString) {
+            vendorParamValues.push(
+                [`${baseConnPath}.X_CMCC_LanInterface`, bindings.fullPathsString, 'xsd:string'],
+                [`${baseConnPath}.X_CT-COM_LanInterface`, bindings.fullPathsString, 'xsd:string'],
+                [`${baseConnPath}.X_CU_LanInterface`, bindings.fullPathsString, 'xsd:string'],
+                [`${baseConnPath}.X_BROADCOM_COM_Default_Bind`, bindings.fullPathsString, 'xsd:string']
+            );
+        }
+
+        // 4. VLAN Configuration & Vendor-Specific Binding
+        if (mfg.includes('huawei')) {
+            vendorParamValues.push(
                 [`${baseConnPath}.X_HW_VLAN`, parsedVlan, 'xsd:unsignedInt'],
                 [`${baseConnPath}.X_HW_VLANID`, parsedVlan, 'xsd:unsignedInt'],
                 [`${baseConnPath}.X_HW_VLANMark`, true, 'xsd:boolean'],
                 [`${baseConnPath}.X_HW_WANMode`, normalizedMode === 'pppoe' ? 'WAN_PPPOE' : 'WAN_BRIDGE', 'xsd:string']
             );
-            if (lanPortsArray.length > 0) {
-                paramValues.push([`${baseConnPath}.X_HW_LANBind`, lanPortsArray.join(','), 'xsd:string']);
+            if (bindings.lanShortString) {
+                vendorParamValues.push([`${baseConnPath}.X_HW_LANBind`, bindings.lanShortString, 'xsd:string']);
             }
-            if (wlanSsidsArray.length > 0) {
-                paramValues.push([`${baseConnPath}.X_HW_SSIDBind`, wlanSsidsArray.join(','), 'xsd:string']);
+            if (bindings.wlanShortString) {
+                vendorParamValues.push([`${baseConnPath}.X_HW_SSIDBind`, bindings.wlanShortString, 'xsd:string']);
             }
-        } else if (manufacturer.includes('zte')) {
-            paramValues.push(
+        } else if (mfg.includes('zte') || mfg.includes('ciot') || mfg.includes('cmdc')) {
+            vendorParamValues.push(
                 [`${baseConnPath}.VLANIDMark`, parsedVlan, 'xsd:unsignedInt'],
                 [`${baseConnPath}.VLANID`, parsedVlan, 'xsd:unsignedInt'],
                 [`${baseConnPath}.X_ZTE_VLAN`, parsedVlan, 'xsd:unsignedInt'],
-                [`${baseConnPath}.VLANMode`, 1, 'xsd:unsignedInt']
+                [`${baseConnPath}.VLANMode`, 1, 'xsd:unsignedInt'],
+                [`${baseConnPath}.X_CMCC_VLANIDMark`, parsedVlan, 'xsd:unsignedInt'],
+                [`${baseConnPath}.X_CMCC_VLANMode`, 1, 'xsd:unsignedInt']
             );
-            if (lanPortsArray.length > 0) {
-                paramValues.push([`${baseConnPath}.X_ZTE_LANBind`, lanPortsArray.join(','), 'xsd:string']);
+            if (bindings.lanShortString) {
+                vendorParamValues.push([`${baseConnPath}.X_ZTE_LANBind`, bindings.lanShortString, 'xsd:string']);
             }
-            if (wlanSsidsArray.length > 0) {
-                paramValues.push([`${baseConnPath}.X_ZTE_SSIDBind`, wlanSsidsArray.join(','), 'xsd:string']);
+            if (bindings.wlanShortString) {
+                vendorParamValues.push([`${baseConnPath}.X_ZTE_SSIDBind`, bindings.wlanShortString, 'xsd:string']);
             }
         } else {
-            paramValues.push(
+            vendorParamValues.push(
                 [`${baseConnPath}.VLANIDMark`, parsedVlan, 'xsd:unsignedInt'],
                 [`${baseConnPath}.VLANID`, parsedVlan, 'xsd:unsignedInt'],
                 [`${baseConnPath}.VLANMode`, 1, 'xsd:unsignedInt']
             );
         }
 
-        await axios.post(`${baseUrl}/devices/${encodeURIComponent(deviceId)}/tasks`, {
-            name: 'setParameterValues',
-            parameterValues: paramValues
-        }, config);
+        // Kirim vendor params secara aman per-parameter agar jika vendor param tertentu tidak didukung, tidak menggugurkan yang lain
+        for (const pv of vendorParamValues) {
+            axios.post(`${baseUrl}/devices/${encodeURIComponent(deviceId)}/tasks`, {
+                name: 'setParameterValues',
+                parameterValues: [pv]
+            }, config).catch(() => {});
+        }
 
+        // DHCP Server LAN
+        axios.post(`${baseUrl}/devices/${encodeURIComponent(deviceId)}/tasks`, {
+            name: 'setParameterValues',
+            parameterValues: [[`InternetGatewayDevice.LANDevice.1.LANHostConfigManagement.DHCPServerEnable`, toBool(dhcp), 'xsd:boolean']]
+        }, config).catch(() => {});
+
+        // 5. Wi-Fi Configuration & Security Mode (BeaconType: 11i / None sesuai petunjuk menambahkan_wan.txt)
         if (toBool(configureWifi)) {
             const wifiParamValues = [];
             if (wlanConfig['1'] && wifiSsid24) {
                 wifiParamValues.push([`InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID`, wifiSsid24, 'xsd:string']);
                 if (wifiPass24) {
                     wifiParamValues.push(
+                        [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.BeaconType`, '11i', 'xsd:string'],
+                        [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.IEEE11iAuthenticationMode`, 'PSKAuthentication', 'xsd:string'],
+                        [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.IEEE11iEncryptionModes`, 'AESEncryption', 'xsd:string'],
+                        [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.WPAAuthenticationMode`, 'PSKAuthentication', 'xsd:string'],
                         [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.PreSharedKey.1.PreSharedKey`, wifiPass24, 'xsd:string'],
+                        [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.PreSharedKey.1.KeyPassphrase`, wifiPass24, 'xsd:string'],
                         [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.KeyPassphrase`, wifiPass24, 'xsd:string']
+                    );
+                } else {
+                    wifiParamValues.push(
+                        [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.BeaconType`, 'None', 'xsd:string'],
+                        [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.BasicEncryptionModes`, 'None', 'xsd:string'],
+                        [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.BasicAuthenticationMode`, 'None', 'xsd:string']
                     );
                 }
             }
 
-            const fiveGIndex = wlanConfig['5'] ? '5' : (wlanConfig['2'] ? '2' : null);
+            const fiveGIndex = wlanConfig['5'] ? '5' : (wlanConfig['6'] ? '6' : null);
             if (fiveGIndex && wifiSsid5) {
                 wifiParamValues.push([`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.SSID`, wifiSsid5, 'xsd:string']);
                 if (wifiPass5) {
                     wifiParamValues.push(
+                        [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.BeaconType`, '11i', 'xsd:string'],
+                        [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.IEEE11iAuthenticationMode`, 'PSKAuthentication', 'xsd:string'],
+                        [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.IEEE11iEncryptionModes`, 'AESEncryption', 'xsd:string'],
+                        [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.WPAAuthenticationMode`, 'PSKAuthentication', 'xsd:string'],
                         [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.PreSharedKey.1.PreSharedKey`, wifiPass5, 'xsd:string'],
+                        [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.PreSharedKey.1.KeyPassphrase`, wifiPass5, 'xsd:string'],
                         [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.KeyPassphrase`, wifiPass5, 'xsd:string']
+                    );
+                } else {
+                    wifiParamValues.push(
+                        [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.BeaconType`, 'None', 'xsd:string'],
+                        [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.BasicEncryptionModes`, 'None', 'xsd:string'],
+                        [`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${fiveGIndex}.BasicAuthenticationMode`, 'None', 'xsd:string']
                     );
                 }
             }
 
-            if (wifiParamValues.length > 0) {
-                await axios.post(`${baseUrl}/devices/${encodeURIComponent(deviceId)}/tasks`, {
+            for (const wp of wifiParamValues) {
+                axios.post(`${baseUrl}/devices/${encodeURIComponent(deviceId)}/tasks`, {
                     name: 'setParameterValues',
-                    parameterValues: wifiParamValues
-                }, config);
+                    parameterValues: [wp]
+                }, config).catch(() => {});
             }
         }
 
@@ -1827,15 +2363,6 @@ router.post('/api/add-wan/:deviceId', requireAdmin, async (req, res) => {
     } catch (err) {
         res.json({ success: false, message: err.message });
     }
-});
-
-// GET /admin/acs/search - Redirect to main page with query params
-router.get('/search', requireAdminSession, async (req, res) => {
-    const { q, acs } = req.query;
-    const params = new URLSearchParams();
-    if (q) params.append('q', q);
-    if (acs) params.append('acs', acs);
-    res.redirect(`/admin/acs?${params.toString()}`);
 });
 
 module.exports = router;

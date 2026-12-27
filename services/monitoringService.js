@@ -149,8 +149,8 @@ function getDiskUsage() {
     
     // Unix fallback
     if (os.platform() !== 'win32') {
-      const { execSync } = require('child_process');
-      const output = execSync(`df -h ${targetPath}`).toString();
+      const { execFileSync } = require('child_process');
+      const output = execFileSync('df', ['-h', String(targetPath || '/')]).toString();
       const lines = output.split('\n');
       if (lines.length > 1) {
         const parts = lines[1].split(/\s+/);

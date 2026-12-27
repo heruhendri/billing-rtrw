@@ -1638,6 +1638,229 @@ function createBuiltinTask(deviceId, taskName, payload) {
   }
 }
 
+/**
+ * Queue TR-069 ManagementServer.URL migration for selected or all built-in ONU devices.
+ *
+ * @param {Object} opts
+ * @param {'selected'|'all'} opts.targetMode
+ * @param {string[]} [opts.deviceIds]
+ * @param {string} opts.newUrl
+ * @param {string} [opts.username]
+ * @param {string} [opts.password]
+ * @param {number|string} [opts.periodicInterval]
+ * @param {number} [opts.throttleMs=250]
+ */
+function queueAcsUrlMigration(opts = {}) {
+  try {
+    const targetMode = opts.targetMode === 'all' ? 'all' : 'selected';
+    const rawUrl = String(opts.newUrl || '').trim();
+    if (!rawUrl) {
+      return { success: false, message: 'URL Server ACS baru wajib diisi.' };
+    }
+
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(rawUrl);
+    } catch (_) {
+      return { success: false, message: 'Format URL tidak valid. Contoh: http://192.168.8.8:7547 atau http://domain:3001/acs' };
+    }
+    if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+      return { success: false, message: 'URL harus diawali http:// atau https://' };
+    }
+    if (/\s/.test(rawUrl)) {
+      return { success: false, message: 'URL tidak boleh mengandung spasi.' };
+    }
+
+    const cleanUrl = rawUrl;
+    const username = typeof opts.username === 'string' ? opts.username.trim() : '';
+    const password = typeof opts.password === 'string' ? opts.password : '';
+    const periodicRaw = opts.periodicInterval !== undefined && opts.periodicInterval !== null && String(opts.periodicInterval).trim() !== ''
+      ? Number(opts.periodicInterval)
+      : null;
+    if (periodicRaw !== null && (!Number.isFinite(periodicRaw) || periodicRaw < 30 || periodicRaw > 86400)) {
+      return { success: false, message: 'Periodic Inform Interval harus antara 30 sampai 86400 detik.' };
+    }
+
+    let devices = [];
+    if (targetMode === 'all') {
+      devices = db.prepare('SELECT id, serial_number, params FROM acs_devices ORDER BY last_inform DESC').all();
+    } else {
+      const ids = Array.from(new Set((Array.isArray(opts.deviceIds) ? opts.deviceIds : []).map(x => String(x || '').trim()).filter(Boolean)));
+      if (ids.length === 0) {
+        return { success: false, message: 'Pilih minimal 1 perangkat ONU terlebih dahulu.' };
+      }
+      const placeholders = ids.map(() => '?').join(',');
+      devices = db.prepare(`SELECT id, serial_number, params FROM acs_devices WHERE id IN (${placeholders})`).all(...ids);
+    }
+
+    if (devices.length === 0) {
+      return { success: false, message: 'Tidak ada perangkat Built-in ACS yang ditemukan untuk target tersebut.' };
+    }
+
+    const now = nowLocal();
+    const cancelOldStmt = db.prepare(
+      `UPDATE acs_tasks
+       SET status = 'failed', result = 'Digantikan oleh antrean migrasi URL ACS baru', updated_at = ?
+       WHERE device_id = ? AND status = 'pending' AND payload LIKE '%"workflowType":"acs_url_migration"%'`
+    );
+    const insertTaskStmt = db.prepare(
+      `INSERT INTO acs_tasks (device_id, name, payload, status, created_at, updated_at)
+       VALUES (?, 'setParameterValues', ?, 'pending', ?, ?)`
+    );
+
+    const queuedIds = [];
+    const runTx = db.transaction(() => {
+      for (const dev of devices) {
+        let paramsObj = {};
+        try { paramsObj = JSON.parse(dev.params || '{}'); } catch (_) { paramsObj = {}; }
+        const keys = Object.keys(paramsObj || {});
+        const isTr181 = keys.some(k => k.startsWith('Device.ManagementServer.')) &&
+          !keys.some(k => k.startsWith('InternetGatewayDevice.ManagementServer.'));
+        const prefix = isTr181 ? 'Device.ManagementServer' : 'InternetGatewayDevice.ManagementServer';
+
+        const parameterValues = [
+          [`${prefix}.URL`, cleanUrl, 'xsd:string'],
+        ];
+        if (username !== '') {
+          parameterValues.push([`${prefix}.Username`, username, 'xsd:string']);
+        }
+        if (password !== '') {
+          parameterValues.push([`${prefix}.Password`, password, 'xsd:string']);
+        }
+        if (periodicRaw !== null) {
+          parameterValues.push([`${prefix}.PeriodicInformInterval`, String(Math.round(periodicRaw)), 'xsd:unsignedInt']);
+        }
+
+        const payload = {
+          workflowType: 'acs_url_migration',
+          workflowLabel: 'Migrasi URL Server ACS',
+          targetUrl: cleanUrl,
+          hasAuth: Boolean(username || password),
+          dataModel: isTr181 ? 'TR-181' : 'TR-098',
+          parameterValues,
+        };
+
+        cancelOldStmt.run(now, dev.id);
+        insertTaskStmt.run(dev.id, JSON.stringify(payload), now, now);
+        queuedIds.push(dev.id);
+      }
+    });
+
+    runTx();
+
+    logger.info(`[ACS] Queued URL migration (${targetMode}) to "${cleanUrl}" for ${queuedIds.length} device(s)`);
+
+    // Throttled fire-and-forget connection requests so target ACS isn't flooded at once
+    const throttleMs = Math.max(50, Math.min(2000, Number(opts.throttleMs) || 250));
+    (async () => {
+      for (let i = 0; i < queuedIds.length; i++) {
+        const devId = queuedIds[i];
+        try {
+          await triggerConnectionRequest(devId);
+        } catch (err) {
+          logger.warn(`[ACS] Migration summon failed for ${devId}: ${err.message}`);
+        }
+        if (i < queuedIds.length - 1) {
+          await new Promise(r => setTimeout(r, throttleMs));
+        }
+      }
+    })().catch(() => { /* ignore */ });
+
+    return {
+      success: true,
+      queuedCount: queuedIds.length,
+      targetMode,
+      targetUrl: cleanUrl,
+      message: `Antrean migrasi URL ACS ke ${cleanUrl} dibuat untuk ${queuedIds.length} perangkat. Perangkat online akan diproses segera, perangkat offline otomatis diproses saat Inform berikutnya.`,
+    };
+  } catch (err) {
+    logger.error(`[ACS] queueAcsUrlMigration error: ${err.message}`);
+    return { success: false, message: err.message };
+  }
+}
+
+/**
+ * Get summary & recent list of ACS URL migration tasks.
+ */
+function getAcsUrlMigrationStatus(limit = 100) {
+  try {
+    const safeLimit = Math.max(10, Math.min(300, Number(limit) || 100));
+    const countsRows = db.prepare(
+      `SELECT status, COUNT(*) as cnt
+       FROM acs_tasks
+       WHERE payload LIKE '%"workflowType":"acs_url_migration"%'
+       GROUP BY status`
+    ).all();
+
+    const summary = { pending: 0, in_progress: 0, completed: 0, failed: 0, total: 0 };
+    for (const r of countsRows) {
+      const k = String(r.status || '').toLowerCase();
+      if (k in summary) summary[k] = Number(r.cnt || 0);
+      summary.total += Number(r.cnt || 0);
+    }
+
+    const rows = db.prepare(
+      `SELECT t.id, t.device_id, t.status, t.payload, t.result, t.created_at, t.updated_at,
+              d.serial_number, d.manufacturer, d.product_class, d.ip_address
+       FROM acs_tasks t
+       LEFT JOIN acs_devices d ON d.id = t.device_id
+       WHERE t.payload LIKE '%"workflowType":"acs_url_migration"%'
+       ORDER BY t.id DESC
+       LIMIT ?`
+    ).all(safeLimit);
+
+    const items = rows.map(r => {
+      let parsed = {};
+      try { parsed = JSON.parse(r.payload || '{}'); } catch (_) { parsed = {}; }
+      let errText = '';
+      if (String(r.status || '').toLowerCase() === 'failed' && r.result) {
+        try {
+          const parsedRes = JSON.parse(r.result);
+          errText = parsedRes.error || parsedRes.faultString || parsedRes.message || String(r.result);
+        } catch (_) {
+          errText = String(r.result);
+        }
+      }
+      return {
+        id: r.id,
+        device_id: r.device_id,
+        serial_number: r.serial_number || r.device_id,
+        model: [r.manufacturer, r.product_class].filter(Boolean).join(' ') || '-',
+        ip_address: r.ip_address || '-',
+        target_url: parsed.targetUrl || '-',
+        data_model: parsed.dataModel || 'TR-098',
+        status: r.status,
+        error: errText,
+        created_at: r.created_at,
+        updated_at: r.updated_at,
+      };
+    });
+
+    return { success: true, summary, items };
+  } catch (err) {
+    logger.error(`[ACS] getAcsUrlMigrationStatus error: ${err.message}`);
+    return { success: false, message: err.message, summary: { pending: 0, in_progress: 0, completed: 0, failed: 0, total: 0 }, items: [] };
+  }
+}
+
+/**
+ * Cancel all pending ACS URL migration tasks.
+ */
+function cancelPendingAcsUrlMigrations() {
+  try {
+    const now = nowLocal();
+    const info = db.prepare(
+      `UPDATE acs_tasks
+       SET status = 'failed', result = 'Dibatalkan oleh admin', updated_at = ?
+       WHERE status = 'pending' AND payload LIKE '%"workflowType":"acs_url_migration"%'`
+    ).run(now);
+    return { success: true, cancelled: Number(info.changes || 0), message: `${info.changes || 0} antrean migrasi URL yang masih pending berhasil dibatalkan.` };
+  } catch (err) {
+    logger.error(`[ACS] cancelPendingAcsUrlMigrations error: ${err.message}`);
+    return { success: false, message: err.message };
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 //  EXPORTS
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -1648,4 +1871,7 @@ module.exports = {
   getBuiltinDevices,
   getBuiltinDevice,
   createBuiltinTask,
+  queueAcsUrlMigration,
+  getAcsUrlMigrationStatus,
+  cancelPendingAcsUrlMigrations,
 };

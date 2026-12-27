@@ -2,6 +2,7 @@
  * Service: CRUD Pelanggan & Paket
  */
 const db = require('../config/database');
+const { hashPassword } = require('../utils/passwordUtil');
 const { logger } = require('../config/logger');
 const { getCurrentDateInTimezone, getSetting } = require('../config/settingsManager');
 
@@ -175,8 +176,8 @@ function createCustomer(data) {
   }
 
   return db.prepare(`
-    INSERT INTO customers (nik, name, phone, email, address, area, package_id, router_id, olt_id, odp_id, pon_port, lat, lng, genieacs_tag, pppoe_username, pppoe_password, pppoe_remote_address, isolir_profile, status, install_date, expired_at, notes, auto_isolate, isolate_day, connection_type, static_ip, mac_address, hotspot_username, hotspot_password, hotspot_profile, collector_id, is_radius)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO customers (nik, name, phone, email, address, area, package_id, router_id, olt_id, odp_id, pon_port, lat, lng, genieacs_tag, pppoe_username, pppoe_password, pppoe_remote_address, isolir_profile, status, install_date, expired_at, notes, auto_isolate, isolate_day, connection_type, static_ip, mac_address, hotspot_username, hotspot_password, hotspot_profile, collector_id, is_radius, portal_pin)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     data.nik ? String(data.nik).trim() : '',
     data.name, data.phone || '', data.email || '', data.address || '',
@@ -205,12 +206,13 @@ function createCustomer(data) {
     data.hotspot_password || '',
     data.hotspot_profile || '',
     data.collector_id ? parseInt(data.collector_id) : null,
-    data.is_radius !== undefined ? parseInt(data.is_radius) : 1
+    data.is_radius !== undefined ? parseInt(data.is_radius) : 1,
+    data.portal_pin && String(data.portal_pin).trim() ? hashPassword(String(data.portal_pin).trim()) : ''
   );
 }
 
 function updateCustomer(id, data) {
-  const prev = db.prepare('SELECT package_id, expired_at, install_date FROM customers WHERE id=?').get(id);
+  const prev = db.prepare('SELECT package_id, expired_at, install_date, portal_pin, pppoe_password, hotspot_password FROM customers WHERE id=?').get(id);
   const newPkgId = data.package_id ? parseInt(data.package_id, 10) : null;
   const pkgChanged = prev && Number(prev.package_id || 0) !== Number(newPkgId || 0);
 
@@ -224,7 +226,7 @@ function updateCustomer(id, data) {
   }
 
   const result = db.prepare(`
-    UPDATE customers SET nik=?, name=?, phone=?, email=?, address=?, area=?, package_id=?, router_id=?, olt_id=?, odp_id=?, pon_port=?, lat=?, lng=?, genieacs_tag=?, pppoe_username=?, pppoe_password=?, pppoe_remote_address=?, isolir_profile=?, status=?, install_date=?, expired_at=?, notes=?, auto_isolate=?, isolate_day=?, cable_path=?, connection_type=?, static_ip=?, mac_address=?, hotspot_username=?, hotspot_password=?, hotspot_profile=?, collector_id=?, is_radius=?
+    UPDATE customers SET nik=?, name=?, phone=?, email=?, address=?, area=?, package_id=?, router_id=?, olt_id=?, odp_id=?, pon_port=?, lat=?, lng=?, genieacs_tag=?, pppoe_username=?, pppoe_password=?, pppoe_remote_address=?, isolir_profile=?, status=?, install_date=?, expired_at=?, notes=?, auto_isolate=?, isolate_day=?, cable_path=?, connection_type=?, static_ip=?, mac_address=?, hotspot_username=?, hotspot_password=?, hotspot_profile=?, collector_id=?, is_radius=?, portal_pin=?
     WHERE id=?
   `).run(
     data.nik !== undefined ? (data.nik ? String(data.nik).trim() : '') : (prev.nik || ''),
@@ -238,7 +240,7 @@ function updateCustomer(id, data) {
     data.lat || '',
     data.lng || '',
     data.genieacs_tag || '', data.pppoe_username || '',
-    data.pppoe_password || '',
+    (data.pppoe_password && String(data.pppoe_password).trim()) ? String(data.pppoe_password).trim() : (prev ? (prev.pppoe_password || '') : ''),
     data.pppoe_remote_address || '',
     data.isolir_profile || 'isolir',
     data.status || 'active',
@@ -252,10 +254,11 @@ function updateCustomer(id, data) {
     data.static_ip || '',
     data.mac_address || '',
     data.hotspot_username || '',
-    data.hotspot_password || '',
+    (data.hotspot_password && String(data.hotspot_password).trim()) ? String(data.hotspot_password).trim() : (prev ? (prev.hotspot_password || '') : ''),
     data.hotspot_profile || '',
     data.collector_id ? parseInt(data.collector_id) : null,
     data.is_radius !== undefined ? parseInt(data.is_radius) : 1,
+    (String(data.reset_portal_pin || '') === '1') ? hashPassword('123456') : ((data.portal_pin && String(data.portal_pin).trim()) ? hashPassword(String(data.portal_pin).trim()) : (prev ? (prev.portal_pin || '') : '')),
     id
   );
 

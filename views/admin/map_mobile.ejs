@@ -297,8 +297,8 @@
 
     <div class="filter-pills">
       <button class="pill-btn active" data-filter="all">Semua</button>
-      <button class="pill-btn" data-filter="active">🟢 Aktif (<%= customers.filter(c => c.status === 'active').length %>)</button>
-      <button class="pill-btn" data-filter="isolated">🔴 Isolir (<%= customers.filter(c => c.status !== 'active').length %>)</button>
+      <button class="pill-btn" data-filter="active"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#10b981;vertical-align:0;margin-right:2px;"></span> Aktif (<%= customers.filter(c => c.status === 'active').length %>)</button>
+      <button class="pill-btn" data-filter="isolated"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#ef4444;vertical-align:0;margin-right:2px;"></span> Isolir (<%= customers.filter(c => c.status !== 'active').length %>)</button>
       <button class="pill-btn" data-filter="odp">🗃️ ODP Saja (<%= odps.length %>)</button>
     </div>
   </div>

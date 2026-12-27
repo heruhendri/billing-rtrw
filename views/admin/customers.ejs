@@ -5,7 +5,13 @@
   <title><%= t('admin.customers.title', 'Pelanggan') %> | <%= company %></title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="">function markResetCustomerPin(){
+  if(!confirm('Reset PIN login pelanggan ini kembali ke default 123456?')) return;
+  document.getElementById('e_reset_portal_pin').value='1';
+  document.getElementById('e_portal_pin').value='';
+  document.getElementById('e_portal_pin_badge').innerHTML='<span style="color:#f59e0b;">(Akan direset ke 123456 — klik Simpan)</span>';
+}
+</script>
   <link rel="stylesheet" href="/css/admin.css">
   <style>
     .usage-bar { height: 4px; background: var(--bg3); border-radius: 2px; margin: 4px 0; overflow: hidden; width: 100px; }
@@ -146,9 +152,9 @@
           </select>
           <% if (typeof routers !== 'undefined' && routers && routers.length > 0) { %>
           <select class="fs" style="width:160px;" onchange="window.location.href='/admin/set-active-router?router_id=' + this.value">
-            <option value="all" <%= (!selectedRouterId) ? 'selected' : '' %>>🌐 Semua Router</option>
+            <option value="all" <%= (!selectedRouterId) ? 'selected' : '' %>><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.15em;flex-shrink:0;" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg> Semua Router</option>
             <% routers.forEach(r => { %>
-              <option value="<%= r.id %>" <%= (selectedRouterId === r.id) ? 'selected' : '' %>>🔌 <%= r.name %></option>
+              <option value="<%= r.id %>" <%= (selectedRouterId === r.id) ? 'selected' : '' %>><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.15em;flex-shrink:0;" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg> <%= r.name %></option>
             <% }) %>
           </select>
           <% } %>
@@ -322,8 +328,8 @@
           <div class="form-row" style="margin-bottom:0;" id="add_radius_select_fg">
             <div class="fg" style="margin-bottom:0;">
               <select class="fs" name="is_radius" id="add_is_radius" style="font-weight:700; height:42px;" onchange="handleAuthModeChange('add', this.value)">
-                <option value="0" selected>⚡ MikroTik API (Lokal /ppp secret - Utama & Default)</option>
-                <option value="1">📡 RADIUS Server (Billing Database Only)</option>
+                <option value="0" selected><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.15em;flex-shrink:0;" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg> MikroTik API (Lokal /ppp secret - Utama & Default)</option>
+                <option value="1"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.15em;flex-shrink:0;" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg> RADIUS Server (Billing Database Only)</option>
               </select>
               <small class="text-muted" style="font-size:11px; display:block; margin-top:4px;">
                 Mode MikroTik API mengelola kredensial PPP langsung di menu /ppp secret RouterOS MikroTik.
@@ -443,6 +449,15 @@
                 <input class="fc" name="pppoe_password" id="add_pppoe_password" placeholder="Masukkan password PPPoE" required>
                 <small class="text-muted" style="font-size:10px;display:block;margin-top:4px"><%= isRadiusActive ? 'Kredensial login modem pelanggan untuk RADIUS & PPPoE.' : 'Kredensial login modem pelanggan untuk PPPoE MikroTik API.' %></small>
               </div>
+            </div>
+          </div>
+
+          <!-- PIN / PASSWORD LOGIN PORTAL (TERPISAH DARI PPPOE) -->
+          <div class="form-row">
+            <div class="fg">
+              <label class="fl" style="font-weight:700; color:var(--primary);"><i class="bi bi-shield-lock-fill"></i> PIN / Password Login Portal (Opsional)</label>
+              <input class="fc" type="password" name="portal_pin" id="add_portal_pin" autocomplete="new-password" placeholder="Terpisah dari password PPPoE (mis. 6 digit / password bebas)">
+              <small class="text-muted" style="font-size:10px;display:block;margin-top:4px">Untuk login aplikasi/portal pelanggan tanpa membocorkan password PPPoE.</small>
             </div>
           </div>
 
@@ -622,8 +637,8 @@
           <div class="form-row" style="margin-bottom:0;" id="e_radius_select_fg">
             <div class="fg" style="margin-bottom:0;">
               <select class="fs" name="is_radius" id="e_is_radius" style="font-weight:700; height:42px;" onchange="handleAuthModeChange('edit', this.value)">
-                <option value="0">⚡ MikroTik API (Lokal /ppp secret - Utama & Default)</option>
-                <option value="1">📡 RADIUS Server (Billing Database Only)</option>
+                <option value="0"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.15em;flex-shrink:0;" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg> MikroTik API (Lokal /ppp secret - Utama & Default)</option>
+                <option value="1"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.15em;flex-shrink:0;" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg> RADIUS Server (Billing Database Only)</option>
               </select>
               <small class="text-muted" style="font-size:11px; display:block; margin-top:4px;">
                 Mode MikroTik API mengelola kredensial PPP langsung di menu /ppp secret RouterOS MikroTik.
@@ -720,14 +735,22 @@
                 <div class="hint" id="e_pppoe_hint"></div>
               </div>
               <div class="fg">
-                <label class="fl" style="font-weight:700; color:var(--warning);"><i class="bi bi-key-fill"></i> Password PPPoE / RADIUS *</label>
-                <input class="fc" name="pppoe_password" id="e_pppoe_password" placeholder="Masukkan password PPPoE" required>
+                <label class="fl" style="font-weight:700; color:var(--warning);"><i class="bi bi-key-fill"></i> Password PPPoE / RADIUS (Opsional saat edit)</label>
+                <input class="fc" name="pppoe_password" id="e_pppoe_password" placeholder="Kosongkan jika tidak ingin mengubah password PPPoE">
                 <small class="text-muted" style="font-size:10px;display:block;margin-top:4px">Kredensial login modem pelanggan untuk RADIUS & PPPoE.</small>
               </div>
             </div>
           </div>
 
           <!-- STATIC IP -->
+          <div class="form-row">
+            <div class="fg">
+              <label class="fl" style="font-weight:700; color:var(--primary);"><i class="bi bi-shield-lock-fill"></i> PIN / Password Login Portal (Terpisah dari PPPoE) <span id="e_portal_pin_badge" style="font-size:10px;font-weight:600;margin-left:6px;"></span></label>
+              <div style="display:flex;gap:8px;align-items:center;"><input class="fc" type="password" name="portal_pin" id="e_portal_pin" autocomplete="new-password" placeholder="Kosongkan jika tidak diubah (default: 123456)" style="flex:1;"><input type="hidden" name="reset_portal_pin" id="e_reset_portal_pin" value="0"><button type="button" class="btn btn-sm" style="white-space:nowrap;border:1px solid #f59e0b;color:#f59e0b;background:transparent;" onclick="markResetCustomerPin()">Reset 123456</button></div>
+              <small class="text-muted" style="font-size:10px;display:block;margin-top:4px">Jika diisi, login aplikasi pelanggan wajib memakai PIN/password ini (bukan password PPPoE).</small>
+            </div>
+          </div>
+
           <div class="form-row" id="e_static_field" style="display:none">
             <div class="fg">
               <label class="fl">IP Address Pelanggan</label>
@@ -1649,6 +1672,12 @@ function editCust(idx) {
   document.getElementById('e_mac_address').value=c.mac_address||'';
   document.getElementById('e_hotspot_username').value=c.hotspot_username||'';
   document.getElementById('e_hotspot_password').value=c.hotspot_password||'';
+  if (document.getElementById('e_portal_pin')) document.getElementById('e_portal_pin').value='';
+  if (document.getElementById('e_reset_portal_pin')) document.getElementById('e_reset_portal_pin').value='0';
+  if (document.getElementById('e_portal_pin_badge')) {
+    const hasPin = !!(c.portal_pin && String(c.portal_pin).trim());
+    document.getElementById('e_portal_pin_badge').innerHTML = hasPin ? '<span style="color:#10b981;">(Custom)</span>' : '<span style="color:#94a3b8;">(Default: 123456)</span>';
+  }
   document.getElementById('e_hotspot_profile').value=c.hotspot_profile||'';
   document.getElementById('e_area').value=c.area||'';
   document.getElementById('e_tag').value=c.genieacs_tag||'';

@@ -1,8 +1,17 @@
 const db = require('../config/database');
+const { hashPassword, verifyPassword, stripPasswordField } = require('../utils/passwordUtil');
 
 function authenticate(username, password) {
-  const tech = db.prepare('SELECT * FROM technicians WHERE username = ? AND password = ? AND is_active = 1').get(username, password);
-  return tech;
+  const tech = db.prepare('SELECT * FROM technicians WHERE username = ? AND is_active = 1').get(String(username || '').trim());
+  if (!tech) return null;
+  const check = verifyPassword(password, tech.password);
+  if (!check.valid) return null;
+  if (check.needsRehash) {
+    try {
+      db.prepare('UPDATE technicians SET password = ? WHERE id = ?').run(hashPassword(password), tech.id);
+    } catch (_) {}
+  }
+  return stripPasswordField(tech);
 }
 
 function getTechById(id) {

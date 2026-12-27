@@ -732,6 +732,7 @@
       }
     }
   </style>
+  <link rel="stylesheet" href="/css/glassy-theme.css">
 </head>
 
 <body>
@@ -811,14 +812,22 @@
         .then(r => r.json())
         .then(slides => {
           if (slides && slides.length > 0) {
-            const inner = document.querySelector('#promoCarousel .carousel-inner');
-            inner.innerHTML = slides.map((s, i) => `
-              <div class="carousel-item ${i === 0 ? 'active' : ''}">
-                <a href="${s.url || '#'}" ${s.open_in_new_tab ? 'target="_blank"' : ''}>
-                  <img src="${s.image_path}" alt="${s.title || 'Promo'}" style="width:100%; aspect-ratio:16/6; object-fit:cover;">
+            const carEl = document.getElementById('promoCarousel');
+            const inner = carEl ? carEl.querySelector('.carousel-inner') : null;
+            if (!inner) return;
+            const escAttr = (v) => String(v || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            inner.innerHTML = slides.map((s, i) => {
+              const href = s.url ? escAttr(s.url) : '#';
+              const tgt = s.open_in_new_tab && s.url ? 'target="_blank" rel="noopener"' : '';
+              return `<div class="carousel-item ${i === 0 ? 'active' : ''}">
+                <a href="${href}" ${tgt} style="display:block;">
+                  <img src="${escAttr(s.image_path)}" alt="${escAttr(s.title || 'Promo')}" style="width:100%; aspect-ratio:16/6; object-fit:cover; display:block;" onerror="this.closest('.carousel-item').style.display='none';">
                 </a>
-              </div>
-            `).join('');
+              </div>`;
+            }).join('');
+            if (window.bootstrap && window.bootstrap.Carousel && slides.length > 1) {
+              new window.bootstrap.Carousel(carEl, { interval: 4500, ride: 'carousel' });
+            }
           }
         }).catch(() => {});
     </script>
@@ -839,7 +848,7 @@
             <% } %>
           </div>
           <h3 class="fw-bold mb-1" style="color:#f8fafc; letter-spacing:-0.02em;">
-            <%= t('customer.dashboard.hello', 'Halo') %>, <%= profile ? profile.name : customer.phone %> 👋
+            <%= t('customer.dashboard.hello', 'Halo') %>, <%= profile ? profile.name : customer.phone %>
           </h3>
           <p class="text-muted small mb-0 d-flex align-items-center gap-2">
             <span><i class="bi bi-reception-4 text-success"></i> Sinyal Optik: <strong><%= customer.rxPower || '-20 dBm' %></strong></span>

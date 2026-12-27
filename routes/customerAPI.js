@@ -37,7 +37,23 @@ function b64urlDecodeToString(input) {
 
 function getApiSecret() {
   const settings = getSettingsWithCache();
-  return settings.session_secret || 'rahasia-api-pelanggan-alijaya-default';
+  const sec = String(settings.session_secret || '').trim();
+  const insecure = new Set([
+    '',
+    'change-this-to-random-secret-key',
+    'rahasia-portal-pelanggan-default-ganti-ini',
+    'rahasia-api-pelanggan-alijaya-default',
+    'your-session-secret',
+    'secret',
+    'session-secret'
+  ]);
+  if (!sec || insecure.has(sec)) {
+    if (!global.__runtimeSecureApiSecret) {
+      global.__runtimeSecureApiSecret = crypto.randomBytes(32).toString('hex');
+    }
+    return global.__runtimeSecureApiSecret;
+  }
+  return sec;
 }
 
 function generateApiToken(payloadData) {
@@ -130,6 +146,42 @@ function requireAdminApiAuth(req, res, next) {
       success: false,
       message: 'Akses ditolak: Autentikasi Admin / Kasir diperlukan.'
     });
+  }
+
+  // Database & credential integrity validation
+  if (payload.role === 'admin' || payload.role === 'root') {
+    const adminUser = String(getSetting('admin_username', 'admin')).trim();
+    if (payload.username && payload.username.toLowerCase() !== adminUser.toLowerCase()) {
+      return res.status(401).json({ success: false, message: 'Akses ditolak: Akun admin tidak valid.' });
+    }
+  } else if (payload.role === 'cashier') {
+    try {
+      const cashierId = payload.cashierId || payload.id;
+      const cashier = db.prepare('SELECT id, is_active FROM cashiers WHERE id = ?').get(cashierId);
+      if (!cashier || cashier.is_active === 0) {
+        return res.status(401).json({ success: false, message: 'Akses ditolak: Akun kasir tidak aktif.' });
+      }
+    } catch (_) {}
+  }
+
+  req.admin = payload;
+  req.user = payload;
+  next();
+}
+
+// 2b. Middleware Autentikasi API Strict Admin (Menolak Kasir untuk Pengaturan & Sistem Sensitif)
+function requireStrictAdminApiAuth(req, res, next) {
+  const token = extractToken(req);
+  const payload = verifyApiToken(token);
+  if (!payload || (payload.role !== 'admin' && payload.role !== 'root')) {
+    return res.status(403).json({
+      success: false,
+      message: 'Akses ditolak: Hanya Administrator yang diizinkan.'
+    });
+  }
+  const adminUser = String(getSetting('admin_username', 'admin')).trim();
+  if (payload.username && payload.username.toLowerCase() !== adminUser.toLowerCase()) {
+    return res.status(401).json({ success: false, message: 'Akses ditolak: Akun admin tidak valid.' });
   }
   req.admin = payload;
   req.user = payload;
@@ -2238,13 +2290,17 @@ router.get('/app/map', (req, res) => {
     const odps = odpSvc.getAllOdps();
     const settings = getSettingsWithCache();
     const company = settings.company_header || settings.company_name || 'ISP NETWORK';
+    const safeMapSettings = {
+      office_lat: settings.office_lat || '',
+      office_lng: settings.office_lng || ''
+    };
 
     res.render('admin/map_mobile', {
       title: 'Peta / Mapping ONU Pelanggan',
       company,
       customers: customers || [],
       odps: odps || [],
-      settings: settings || {},
+      settings: safeMapSettings,
       token
     });
   } catch (e) {
@@ -2267,10 +2323,11 @@ router.get('/app/map/data', requireTechApiAuth, (req, res) => {
   }
 });
 
-// ─── ADMIN NATIVE: PENGATURAN SISTEM ─────────────────────────────────────────
-router.get('/app/admin/settings', requireAdminApiAuth, (req, res) => {
+// ─── ADMIN NATIVE: PENGATURAN SISTEM (ADMIN ONLY) ───────────────────────────
+router.get('/app/admin/settings', requireStrictAdminApiAuth, (req, res) => {
   try {
     const s = getSettingsWithCache();
+    const { maskValue } = require('../config/settingsEncryption');
     res.json({
       success: true,
       data: {
@@ -2282,7 +2339,7 @@ router.get('/app/admin/settings', requireAdminApiAuth, (req, res) => {
         digiflazz_enabled: s.digiflazz_enabled || '0', radius_enabled: s.radius_enabled || '0',
         multi_router_mode: s.multi_router_mode || 'disabled',
         auto_isolate_enabled: s.auto_isolate_enabled || '1',
-        webhook_secret: s.webhook_secret || 'billing-rtrw-secret-key'
+        webhook_secret: s.webhook_secret ? maskValue(String(s.webhook_secret)) : ''
       }
     });
   } catch (e) {
@@ -2290,17 +2347,26 @@ router.get('/app/admin/settings', requireAdminApiAuth, (req, res) => {
   }
 });
 
-router.post('/app/admin/settings/update', requireAdminApiAuth, (req, res) => {
+router.post('/app/admin/settings/update', requireStrictAdminApiAuth, (req, res) => {
   try {
-    const allowed = ['company_header', 'company_subheader', 'company_phone', 'company_address', 'timezone', 'qris_enabled', 'auto_isolate_enabled', 'webhook_secret'];
+    const allowed = ['company_header', 'company_subheader', 'company_phone', 'company_address', 'timezone', 'qris_enabled', 'auto_isolate_enabled', 'webhook_secret', 'qris_static_payload'];
     const updates = req.body || {};
-    const settingsPath = require('path').join(__dirname, '../settings.json');
-    const current = JSON.parse(require('fs').readFileSync(settingsPath, 'utf8'));
+    const { saveSettings } = require('../config/settingsManager');
+    const patch = {};
     let changed = 0;
     for (const key of allowed) {
-      if (updates[key] !== undefined) { current[key] = updates[key]; changed++; }
+      if (updates[key] !== undefined) {
+        if (key === 'webhook_secret' && String(updates[key]).includes('****')) continue;
+        patch[key] = updates[key];
+        changed++;
+      }
     }
-    if (changed > 0) require('fs').writeFileSync(settingsPath, JSON.stringify(current, null, 2));
+    if (changed > 0) {
+      const saveRes = saveSettings(patch, req.admin?.username || 'admin-api', { ip: req.ip, userAgent: req.get('user-agent') });
+      if (saveRes && saveRes.success === false) {
+        return res.status(400).json({ success: false, message: 'Gagal menyimpan pengaturan', errors: saveRes.errors });
+      }
+    }
     res.json({ success: true, message: `${changed} pengaturan berhasil diperbarui` });
   } catch (e) {
     res.status(500).json({ success: false, message: e.message });
@@ -2325,7 +2391,7 @@ router.get('/app/admin/webhook/logs', requireAdminApiAuth, (req, res) => {
 router.post('/app/admin/webhook/test', requireAdminApiAuth, (req, res) => {
   try {
     const s = getSettingsWithCache();
-    const secret = s.webhook_secret || 'billing-rtrw-secret-key';
+    const secret = s.webhook_secret || '';
     res.json({
       success: true,
       message: 'Koneksi Gateway Webhook Berhasil!',
@@ -2475,8 +2541,9 @@ router.get('/app/admin/areas', requireAdminApiAuth, (req, res) => {
 // ─── ADMIN NATIVE: INVENTARIS / GUDANG ──────────────────────────────────────
 router.get('/app/admin/inventory', requireAdminApiAuth, (req, res) => {
   try {
-    const items = db.prepare(`SELECT * FROM inventory_items ORDER BY name ASC`).all() || [];
-    const lowStock = items.filter(i => i.quantity <= (i.min_stock || 5));
+    const inventorySvc = require('../services/inventoryService');
+    const items = inventorySvc.getAllItems() || [];
+    const lowStock = items.filter(i => (i.stock_available || 0) <= (i.min_stock || 5));
     res.json({ success: true, data: { items, lowStockCount: lowStock.length } });
   } catch (e) { res.status(500).json({ success: false, message: e.message }); }
 });
@@ -2797,11 +2864,12 @@ router.get('/app/tech/tr069/devices', requireTechApiAuth, async (req, res) => {
 
     const activeSessionsMap = await mikrotikService.getActivePppoeSessionsMap().catch(() => new Map());
     let devices = result.devices.map(d => {
-      const pppoeUser = customerDevice.extractPppoeUser(d);
+      const rawUser = customerDevice.extractPppoeUser(d);
+      const pppoeUser = (typeof rawUser === 'string' ? rawUser : (rawUser && rawUser._value ? String(rawUser._value) : '')).trim();
       const isPppoeActive = pppoeUser && pppoeUser !== 'N/A' && pppoeUser !== '-' && activeSessionsMap.has(pppoeUser.toLowerCase());
-      const mapped = customerDevice.mapDeviceData(d, d._tags?.[0] || d._id, isPppoeActive);
+      const mapped = customerDevice.mapDeviceData(d, d._tags?.[0] || d._id, isPppoeActive) || {};
       const pu = String(mapped.pppoeUsername || '').trim();
-      const puKey = pu && pu !== 'N/A' ? pu.toLowerCase() : '';
+      const puKey = pu && pu !== 'N/A' && pu !== '-' ? pu.toLowerCase() : '';
       let customer = puKey ? byPppoe.get(puKey) : null;
       if (!customer && Array.isArray(d._tags)) {
         for (const t of d._tags) {
@@ -2810,21 +2878,21 @@ router.get('/app/tech/tr069/devices', requireTechApiAuth, async (req, res) => {
         }
       }
       return {
-        id: d._id,
-        tag: d._tags?.[0] || d._id,
-        serialNumber: mapped.serialNumber || '-',
-        status: mapped.status.toLowerCase(),
-        pppoeIP: mapped.pppoeIP || '-',
-        pppoeUsername: mapped.pppoeUsername || '-',
-        rxPower: mapped.rxPower || '-',
-        uptime: mapped.uptime || '-',
-        model: mapped.model || 'ONT Router',
-        softwareVersion: mapped.softwareVersion || '-',
-        ssid: mapped.ssid || '-',
+        id: String(d._id || ''),
+        tag: String(d._tags?.[0] || d._id || ''),
+        serialNumber: String(mapped.serialNumber || '-'),
+        status: String(mapped.status || 'offline').toLowerCase(),
+        pppoeIP: String(mapped.pppoeIP || '-'),
+        pppoeUsername: String(mapped.pppoeUsername || '-'),
+        rxPower: String(mapped.rxPower || '-'),
+        uptime: String(mapped.uptime || '-'),
+        model: String(mapped.model || 'ONT Router'),
+        softwareVersion: String(mapped.softwareVersion || '-'),
+        ssid: String(mapped.ssid || '-'),
         customerId: customer ? customer.id : null,
         customerName: customer ? customer.name : 'Belum Terikat Pelanggan',
         customerPhone: customer ? customer.phone : '-',
-        manufacturer: d._deviceId?._Manufacturer || d._deviceId?.Manufacturer || 'ZTE/Huawei/Fiberhome'
+        manufacturer: String(d._deviceId?._Manufacturer || d._deviceId?.Manufacturer || 'ZTE/Huawei/Fiberhome')
       };
     });
 
@@ -3450,7 +3518,19 @@ router.get('/config', (req, res) => {
 });
 
 // ─── 2. AUTENTIKASI MULTI-ROLE (ADMIN, AGENT, KOLEKTOR, TEKNISI, PELANGGAN) ──
-router.post('/auth/login', (req, res) => {
+const { loginRateLimiter } = require('../middleware/rateLimiter');
+const securityWatchdog = require('../services/securityWatchdogService');
+const { verifyPassword } = require('../utils/passwordUtil');
+
+router.post('/auth/login', loginRateLimiter, async (req, res) => {
+  const ip = req.ip || req.connection?.remoteAddress || '127.0.0.1';
+  if (securityWatchdog.isIpBlocked(ip)) {
+    return res.status(429).json({
+      success: false,
+      message: 'Akses login diblokir sementara karena terlalu banyak percobaan gagal. Coba lagi nanti.'
+    });
+  }
+
   const { loginId, username, password } = req.body;
   const inputUser = String(loginId || username || '').trim();
   const inputPass = String(password || '').trim();
@@ -3464,8 +3544,10 @@ router.post('/auth/login', (req, res) => {
 
   // 1. Check Root Administrator
   const adminUser = String(getSetting('admin_username', 'admin')).trim();
-  const adminPass = String(getSetting('admin_password', 'admin123')).trim();
-  if (inputUser.toLowerCase() === adminUser.toLowerCase() && inputPass === adminPass) {
+  const adminPass = String(getSetting('admin_password', '') || '');
+  const adminCheck = adminPass ? verifyPassword(inputPass, adminPass) : { valid: false };
+  if (inputUser.toLowerCase() === adminUser.toLowerCase() && adminCheck.valid) {
+    await securityWatchdog.recordAppLoginAttempt({ type: 'admin', username: inputUser, ip, success: true });
     const adminObj = { id: 1, name: 'Administrator', username: adminUser, role: 'admin' };
     const token = generateApiToken({ id: 1, adminId: 1, name: 'Administrator', username: adminUser, role: 'admin' });
     return res.json({
@@ -3481,6 +3563,7 @@ router.post('/auth/login', (req, res) => {
   try {
     const cashier = adminSvc.authenticateCashier(inputUser, inputPass);
     if (cashier) {
+      await securityWatchdog.recordAppLoginAttempt({ type: 'cashier', username: inputUser, ip, success: true });
       const cashierObj = { id: cashier.id, name: cashier.name, username: cashier.username, role: 'cashier' };
       const token = generateApiToken({ id: cashier.id, cashierId: cashier.id, name: cashier.name, username: cashier.username, role: 'cashier' });
       return res.json({
@@ -3541,13 +3624,13 @@ router.post('/auth/login', (req, res) => {
     }
   } catch (_) {}
 
-  // 6. Check Customer Account
+  // 6. Check Customer Account (Wajib password asli PPPoE/Hotspot; 4 digit HP & '123456' dihapus demi keamanan)
   const cleanDigits = inputUser.replace(/\D/g, '');
   const allCustomers = customerSvc.getAllCustomers();
   const customer = allCustomers.find((c) => {
     const cleanPhone = String(c.phone || '').replace(/\D/g, '');
     return (
-      (cleanDigits && cleanPhone && cleanPhone.endsWith(cleanDigits.slice(-8))) ||
+      (cleanDigits && cleanDigits.length >= 8 && cleanPhone && cleanPhone.endsWith(cleanDigits.slice(-8))) ||
       c.phone === inputUser ||
       c.genieacs_tag === inputUser ||
       c.pppoe_username === inputUser ||
@@ -3557,21 +3640,19 @@ router.post('/auth/login', (req, res) => {
 
   if (customer) {
     let passMatched = false;
-    if (customer.pppoe_password && inputPass === String(customer.pppoe_password).trim()) {
-      passMatched = true;
-    }
-    const phoneDigits = String(customer.phone || '').slice(-4);
-    if (phoneDigits && inputPass === phoneDigits) {
-      passMatched = true;
-    }
-    if (!customer.pppoe_password && inputPass === '123456') {
-      passMatched = true;
+    const storedPortalPin = String(customer.portal_pin || '').trim();
+    if (storedPortalPin) {
+      passMatched = verifyPassword(inputPass, storedPortalPin).valid;
+    } else {
+      // Default login pelanggan bila PIN belum diubah: 123456
+      passMatched = (inputPass === '123456');
     }
 
     if (!passMatched) {
+      await securityWatchdog.recordAppLoginAttempt({ type: 'customer', username: inputUser, ip, success: false, userAgent: req.get('user-agent') });
       return res.status(401).json({
         success: false,
-        message: 'Password / PIN yang Anda masukkan salah.'
+        message: 'Username atau PIN/password salah. Jika belum pernah diubah, gunakan default: 123456.'
       });
     }
 
@@ -3607,6 +3688,26 @@ router.post('/auth/login', (req, res) => {
   });
 });
 
+
+// Customer self-service: ubah PIN/password login portal sendiri
+router.post('/auth/change-pin', requireCustomerApiAuth, express.json(), (req, res) => {
+  const { oldPin, newPin } = req.body || {};
+  const oldP = String(oldPin || '').trim();
+  const newP = String(newPin || '').trim();
+  if (newP.length < 4 || newP.length > 32) {
+    return res.status(400).json({ success: false, message: 'PIN/password baru harus 4–32 karakter.' });
+  }
+  const customer = req.customer;
+  const stored = String(customer.portal_pin || '').trim();
+  const okOld = stored ? verifyPassword(oldP, stored).valid : (oldP === '123456');
+  if (!okOld) {
+    return res.status(401).json({ success: false, message: 'PIN/password lama salah.' });
+  }
+  const { hashPassword } = require('../utils/passwordUtil');
+  db.prepare('UPDATE customers SET portal_pin = ? WHERE id = ?').run(hashPassword(newP), customer.id);
+  return res.json({ success: true, message: 'PIN/password login berhasil diubah!' });
+});
+
 // ─── 3. BERANDA & PROFIL PELANGGAN (DASHBOARD) ────────────────────────────────
 router.get('/dashboard', requireCustomerApiAuth, async (req, res) => {
   const customer = req.customer;
@@ -3635,7 +3736,7 @@ router.get('/dashboard', requireCustomerApiAuth, async (req, res) => {
     try {
       liveDevice = await Promise.race([
         customerDevice.getCustomerDeviceData(token),
-        new Promise(resolve => setTimeout(() => resolve(null), 2500))
+        new Promise(resolve => setTimeout(() => resolve(null), 5000))
       ]);
       if (liveDevice && liveDevice.status !== 'Tidak ditemukan') break;
     } catch (_) {}
@@ -3724,12 +3825,22 @@ router.get('/dashboard', requireCustomerApiAuth, async (req, res) => {
 // ─── 5. KONTROL WIFI & MODEM ONT (TR-069) ─────────────────────────────────────
 router.get('/wifi', requireCustomerApiAuth, async (req, res) => {
   const customer = req.customer;
-  const tokenCandidates = [customer.pppoe_username, customer.genieacs_tag, customer.phone, String(customer.id)].filter(Boolean);
+  const tokenCandidates = Array.from(new Set([
+    customer.pppoe_username,
+    customer.genieacs_tag,
+    customer.onu_sn,
+    customer.phone,
+    String(customer.id)
+  ].map(v => String(v || '').trim()).filter(Boolean)));
+
   let liveDevice = null;
   for (const token of tokenCandidates) {
     try {
-      liveDevice = await customerDevice.getCustomerDeviceData(token);
-      if (liveDevice) break;
+      liveDevice = await Promise.race([
+        customerDevice.getCustomerDeviceData(token),
+        new Promise(resolve => setTimeout(() => resolve(null), 5000))
+      ]);
+      if (liveDevice && liveDevice.status !== 'Tidak ditemukan') break;
     } catch (_) {}
   }
 
@@ -3760,64 +3871,110 @@ router.post('/wifi/change-ssid', requireCustomerApiAuth, async (req, res) => {
   const customer = req.customer;
   const newSsid = ssid.trim();
 
-  // Simpan ke DB customer
-  try {
-    db.prepare('UPDATE customers SET wifi_ssid = ? WHERE id = ?').run(newSsid, customer.id);
-  } catch (_) {}
-
   // Kirim ke GenieACS TR-069
-  const tokens = [customer.pppoe_username, customer.genieacs_tag, customer.phone, String(customer.id)].filter(Boolean);
+  const tokens = Array.from(new Set([
+    customer.pppoe_username,
+    customer.genieacs_tag,
+    customer.mac_address,
+    customer.onu_sn,
+    customer.phone,
+    String(customer.id)
+  ].map(v => String(v || '').trim()).filter(Boolean)));
+
+  let ok = false;
   for (const token of tokens) {
     try {
-      await customerDevice.updateSSID(token, newSsid);
+      ok = await customerDevice.updateSSID(token, newSsid);
+      if (ok) break;
     } catch (_) {}
   }
 
-  res.json({
-    success: true,
-    message: `Nama WiFi (SSID) berhasil diubah menjadi "${newSsid}". Silakan sambungkan ulang perangkat Anda.`
+  if (ok) {
+    // Simpan ke DB customer
+    try {
+      db.prepare('UPDATE customers SET wifi_ssid = ? WHERE id = ?').run(newSsid, customer.id);
+    } catch (_) {}
+
+    return res.json({
+      success: true,
+      message: `Nama WiFi (SSID) berhasil diubah menjadi "${newSsid}". Silakan sambungkan ulang perangkat Anda.`
+    });
+  }
+
+  return res.status(400).json({
+    success: false,
+    message: 'Gagal mengubah SSID. Pastikan perangkat modem aktif.'
   });
 });
 
 // Ubah Sandi WiFi Saja (Password)
 router.post('/wifi/change-password', requireCustomerApiAuth, async (req, res) => {
-  const { newPassword } = req.body;
-  if (!newPassword || newPassword.trim().length < 8) {
+  const newPassword = String(req.body?.newPassword || req.body?.password || '').replace(/[\r\n\t]+/g, '').trim();
+  if (!newPassword || newPassword.length < 8) {
     return res.status(400).json({ success: false, message: 'Sandi WiFi minimal 8 karakter.' });
   }
   const customer = req.customer;
-  const newPass = newPassword.trim();
-
-  // Simpan ke DB customer
-  try {
-    db.prepare('UPDATE customers SET pppoe_password = ? WHERE id = ?').run(newPass, customer.id);
-  } catch (_) {}
+  const newPass = newPassword;
 
   // Kirim ke GenieACS TR-069
-  const tokens = [customer.pppoe_username, customer.genieacs_tag, customer.phone, String(customer.id)].filter(Boolean);
+  const tokens = Array.from(new Set([
+    customer.pppoe_username,
+    customer.genieacs_tag,
+    customer.mac_address,
+    customer.onu_sn,
+    customer.phone,
+    String(customer.id)
+  ].map(v => String(v || '').trim()).filter(Boolean)));
+
+  let ok = false;
   for (const token of tokens) {
     try {
-      await customerDevice.updatePassword(token, newPass);
+      ok = await customerDevice.updatePassword(token, newPass);
+      if (ok) break;
     } catch (_) {}
   }
 
-  res.json({
-    success: true,
-    message: 'Sandi WiFi berhasil diperbarui! Silakan gunakan sandi baru untuk terhubung.'
+  if (ok) {
+    return res.json({
+      success: true,
+      message: 'Sandi WiFi berhasil diperbarui! Silakan gunakan sandi baru untuk terhubung.'
+    });
+  }
+
+  return res.status(400).json({
+    success: false,
+    message: 'Gagal mengubah sandi WiFi. Pastikan perangkat modem aktif.'
   });
 });
 
 router.post('/wifi/reboot', requireCustomerApiAuth, async (req, res) => {
   const customer = req.customer;
-  const tokens = [customer.pppoe_username, customer.genieacs_tag, customer.phone, String(customer.id)].filter(Boolean);
+  const tokens = Array.from(new Set([
+    customer.pppoe_username,
+    customer.genieacs_tag,
+    customer.onu_sn,
+    customer.phone,
+    String(customer.id)
+  ].map(v => String(v || '').trim()).filter(Boolean)));
+
+  let ok = false;
   for (const token of tokens) {
     try {
-      await customerDevice.requestReboot(token);
+      ok = await customerDevice.requestReboot(token);
+      if (ok) break;
     } catch (_) {}
   }
-  res.json({
-    success: true,
-    message: 'Perintah restart modem telah dikirim. Modem akan menyala ulang dalam 1-2 menit.'
+
+  if (ok) {
+    return res.json({
+      success: true,
+      message: 'Perintah restart modem telah dikirim. Modem akan menyala ulang dalam 1-2 menit.'
+    });
+  }
+
+  return res.status(400).json({
+    success: false,
+    message: 'Gagal mengirim perintah restart modem. Pastikan perangkat modem aktif.'
   });
 });
 
@@ -3936,7 +4093,7 @@ function requireTechApiAuth(req, res, next) {
 }
 
 // Login teknisi via API
-router.post('/tech/login', express.json(), (req, res) => {
+router.post('/tech/login', loginRateLimiter, express.json(), (req, res) => {
   try {
     const { username, password } = req.body || {};
     if (!username || !password) return res.status(400).json({ success: false, message: 'Username dan password harus diisi' });
@@ -4058,7 +4215,7 @@ function requireAgentApiAuth(req, res, next) {
 }
 
 // Login agen via API
-router.post('/agent/login', express.json(), (req, res) => {
+router.post('/agent/login', loginRateLimiter, express.json(), (req, res) => {
   try {
     const { username, password } = req.body || {};
     if (!username || !password) return res.status(400).json({ success: false, message: 'Username dan password harus diisi' });
@@ -4953,10 +5110,7 @@ router.get('/invoices/:id/qris-image', async (req, res) => {
       inv = db.prepare('SELECT id, customer_id, amount, status, qris_unique_code, qris_amount_unique, payment_gateway, payment_order_id, payment_link FROM invoices WHERE id = ?').get(invId);
     }
     if (!inv) {
-      inv = db.prepare("SELECT id, customer_id, amount, status, qris_unique_code, qris_amount_unique FROM invoices WHERE status != 'paid' ORDER BY id DESC LIMIT 1").get();
-    }
-    if (!inv) {
-      inv = { id: 1, customer_id: 1, amount: 150000, status: 'unpaid' };
+      return res.status(404).send('Tagihan tidak ditemukan');
     }
 
     const settings = getSettingsWithCache();

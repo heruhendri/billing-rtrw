@@ -112,7 +112,7 @@
               <% slides.forEach(s => { %>
               <tr>
                 <td><strong><%= s.id %></strong></td>
-                <td><img src="<%= s.image_path %>" style="max-width:100px; height:auto; border-radius:6px; object-fit:cover;" alt="<%= s.title %>"></td>
+                <td><% if (s.file_exists === false) { %><div style="font-size:10px;color:#ef4444;font-weight:700;margin-bottom:3px;">File hilang — upload ulang</div><% } %><img src="<%= s.image_path %>" onerror="this.style.opacity=0.25;" style="max-width:100px; height:auto; border-radius:6px; object-fit:cover;" alt="<%= s.title %>"></td>
                 <td>
                   <div style="font-weight:600;"><%= s.title || '(Tanpa Judul)' %></div>
                   <div style="font-size:12px; color:#888; margin-top:4px;"><%= s.description || '-' %></div>

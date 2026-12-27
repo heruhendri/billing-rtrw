@@ -7,6 +7,18 @@ node_modules/
 *.jks
 *.keystore
 local.properties
+settings.json
+settings.json.bak
+
+# Private Uploads & Build Binaries
+public/uploads/payment_proofs/
+public/uploads/tickets/
+public/uploads/attendance/
+public/uploads/qris/
+public/downloads/*.apk
+public/downloads/*.aab
+*.apk
+*.aab
 
 # Database files
 database/*.db
@@ -17,6 +29,7 @@ database.sqlite
 *.db
 *.db-shm
 *.db-wal
+database.bak/
 
 # WhatsApp Sessions & Auth
 auth_info_baileys/
@@ -43,6 +56,7 @@ npm-debug.log*
 
 # Backups and temporary files
 backups/
+.update_backup/
 scratch/
 scratch_tz_scan.json
 temp/

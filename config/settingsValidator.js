@@ -163,6 +163,32 @@ const VALIDATION_RULES = {
     pattern: /^\d+$/,
     description: 'Telegram admin ID (numeric)'
   },
+  telegram_notify_outage_enabled: {
+    type: 'boolean',
+    description: 'Enable Telegram ONU/Outage alerts'
+  },
+  telegram_notify_bruteforce_enabled: {
+    type: 'boolean',
+    description: 'Enable Telegram Brute Force security alerts'
+  },
+  morning_briefing_enabled: {
+    type: 'boolean',
+    description: 'Enable daily Telegram morning briefing'
+  },
+  security_auto_block_enabled: {
+    type: 'boolean',
+    description: 'Enable automatic firewall/hotspot blocking on brute force'
+  },
+  security_admin_threshold: {
+    type: 'number',
+    min: 2,
+    description: 'Failed admin login attempts before brute force alert/block'
+  },
+  security_hotspot_threshold: {
+    type: 'number',
+    min: 2,
+    description: 'Failed hotspot login attempts before brute force alert/block'
+  },
 
   // Tripay Configuration
   tripay_enabled: {

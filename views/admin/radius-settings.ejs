@@ -165,6 +165,9 @@
       <button type="button" class="mtab active" id="tab-btn-online" onclick="switchTab('online')">
         <i class="bi bi-wifi"></i> Sesi Active RADIUS (<%= onlineSessions.length %>)
       </button>
+      <button type="button" class="mtab" id="tab-btn-profiles" onclick="switchTab('profiles')">
+        <i class="bi bi-speedometer2"></i> Profile Kecepatan (<%= (typeof radiusProfiles !== 'undefined' && radiusProfiles) ? radiusProfiles.length : 0 %>)
+      </button>
       <button type="button" class="mtab" id="tab-btn-settings" onclick="switchTab('settings')">
         <i class="bi bi-sliders"></i> Pengaturan RADIUS
       </button>
@@ -174,6 +177,243 @@
       <button type="button" class="mtab" id="tab-btn-accounting" onclick="switchTab('accounting')">
         <i class="bi bi-journal-text"></i> Log Accounting
       </button>
+    </div>
+
+    <!-- TAB PROFILES: PROFILE KECEPATAN PELANGGAN RADIUS -->
+    <div id="tab-content-profiles" class="tab-pane" style="display:none;">
+      <% const _profiles = (typeof radiusProfiles !== 'undefined' && Array.isArray(radiusProfiles)) ? radiusProfiles : []; %>
+      <% const _packages = (typeof radiusPackages !== 'undefined' && Array.isArray(radiusPackages)) ? radiusPackages : []; %>
+      <% const _customers = (typeof radiusCustomers !== 'undefined' && Array.isArray(radiusCustomers)) ? radiusCustomers : []; %>
+
+      <!-- Card 1: Daftar Profile RADIUS -->
+      <div class="card mb16">
+        <div class="card-hd" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <h6><i class="bi bi-speedometer2"></i> Daftar Profile Kecepatan RADIUS (Mikrotik-Rate-Limit)</h6>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <form action="/admin/radius/profiles/sync-from-packages" method="POST" style="margin:0;" onsubmit="return confirm('Auto-generate Profile RADIUS dari semua Paket Internet aktif dan hubungkan otomatis?')">
+              <button type="submit" class="btn btn-g btn-sm">
+                <i class="bi bi-magic"></i> Auto-Generate dari Paket
+              </button>
+            </form>
+            <button type="button" class="btn btn-p btn-sm" onclick="openAddProfileModal()">
+              <i class="bi bi-plus-lg"></i> Tambah Profile
+            </button>
+          </div>
+        </div>
+        <div class="card-bd">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">
+            Format kecepatan MikroTik menggunakan <code>Upload/Download</code> (contoh: <code>5M/10M</code> = Upload 5 Mbps, Download 10 Mbps). Saat pelanggan dial PPPoE/Hotspot, RADIUS akan mengirim atribut <code>Mikrotik-Rate-Limit</code> sesuai Profile yang terhubung.
+          </div>
+          <div class="tbl-wrap">
+            <table class="dtbl">
+              <thead>
+                <tr>
+                  <th>Nama Profile</th>
+                  <th>Mikrotik-Rate-Limit</th>
+                  <th>IP Pool / Group</th>
+                  <th>Max Sesi</th>
+                  <th>Pemakaian</th>
+                  <th>Status</th>
+                  <th style="width:120px;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% if (_profiles.length === 0) { %>
+                <tr>
+                  <td colspan="7" style="text-align:center;padding:24px;color:var(--muted);">
+                    Belum ada Profile Kecepatan RADIUS. Klik <strong>Auto-Generate dari Paket</strong> atau <strong>Tambah Profile</strong> untuk memulai.
+                  </td>
+                </tr>
+                <% } else { %>
+                  <% _profiles.forEach(pr => { %>
+                  <tr>
+                    <td>
+                      <div style="font-weight:700;"><%= pr.name %></div>
+                      <% if (pr.description) { %>
+                        <div style="font-size:11px;color:var(--muted);"><%= pr.description %></div>
+                      <% } %>
+                    </td>
+                    <td>
+                      <code style="font-weight:700;padding:3px 8px;border-radius:6px;background:rgba(16,185,129,0.12);color:#10b981;border:1px solid rgba(16,185,129,0.28);"><%= pr.rate_limit %></code>
+                    </td>
+                    <td style="font-size:12px;">
+                      <div>Pool: <code><%= pr.framed_pool || '(Default Global)' %></code></div>
+                      <% if (pr.mikrotik_group) { %>
+                        <div style="font-size:11px;color:var(--muted);">Group: <code><%= pr.mikrotik_group %></code></div>
+                      <% } %>
+                    </td>
+                    <td><span class="badge bi"><%= pr.shared_users || 1 %> sesi</span></td>
+                    <td style="font-size:12px;">
+                      <div><strong><%= pr.customer_count || 0 %></strong> pelanggan</div>
+                      <div style="font-size:11px;color:var(--muted);"><%= pr.package_count || 0 %> paket</div>
+                    </td>
+                    <td>
+                      <% if (pr.is_active) { %>
+                        <span class="badge bs">Aktif</span>
+                      <% } else { %>
+                        <span class="badge bd">Non-Aktif</span>
+                      <% } %>
+                    </td>
+                    <td>
+                      <div style="display:flex;gap:6px;">
+                        <button type="button" class="btn btn-g btn-sm" onclick='openEditProfileModal(<%- JSON.stringify(pr).replace(/</g, "\\u003c") %>)' title="Edit Profile">
+                          <i class="bi bi-pencil"></i>
+                        </button>
+                        <form action="/admin/radius/profiles/delete" method="POST" style="margin:0;" onsubmit="return confirm('Hapus profile <%= pr.name %>? Paket & pelanggan yang memakai profile ini akan kembali ke default.')">
+                          <input type="hidden" name="id" value="<%= pr.id %>">
+                          <button type="submit" class="btn btn-d btn-sm" title="Hapus Profile">
+                            <i class="bi bi-trash"></i>
+                          </button>
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                  <% }) %>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2: Mapping Paket Internet -> Profile RADIUS -->
+      <div class="card mb16">
+        <div class="card-hd">
+          <h6><i class="bi bi-box-seam"></i> Hubungkan Paket Internet ke Profile RADIUS</h6>
+        </div>
+        <div class="card-bd">
+          <div class="tbl-wrap">
+            <table class="dtbl">
+              <thead>
+                <tr>
+                  <th>Paket Internet</th>
+                  <th>Harga</th>
+                  <th>Pelanggan</th>
+                  <th>Profile RADIUS Aktif</th>
+                  <th style="width:110px;">Simpan</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% if (_packages.length === 0) { %>
+                <tr>
+                  <td colspan="5" style="text-align:center;padding:20px;color:var(--muted);">Belum ada Paket Internet aktif.</td>
+                </tr>
+                <% } else { %>
+                  <% _packages.forEach(pkg => { %>
+                  <tr>
+                    <td>
+                      <div style="font-weight:700;"><%= pkg.name %></div>
+                      <div style="font-size:11px;color:var(--muted);">Speed Paket: <%= pkg.speed_up || 0 %> / <%= pkg.speed_down || 0 %></div>
+                    </td>
+                    <td>Rp <%= Number(pkg.price || 0).toLocaleString('id-ID') %></td>
+                    <td><%= pkg.customer_count || 0 %> org</td>
+                    <td>
+                      <form action="/admin/radius/profiles/assign-package" method="POST" id="pkgMapForm-<%= pkg.id %>" style="margin:0;">
+                        <input type="hidden" name="package_id" value="<%= pkg.id %>">
+                        <select name="radius_profile_id" class="fs" style="min-width:210px;">
+                          <option value="">-- Otomatis dari Speed Paket / Default --</option>
+                          <% _profiles.forEach(pr => { %>
+                            <option value="<%= pr.id %>" <%= Number(pkg.radius_profile_id) === Number(pr.id) ? 'selected' : '' %>>
+                              <%= pr.name %> (<%= pr.rate_limit %>)
+                            </option>
+                          <% }) %>
+                        </select>
+                      </form>
+                    </td>
+                    <td>
+                      <button type="submit" form="pkgMapForm-<%= pkg.id %>" class="btn btn-p btn-sm">
+                        <i class="bi bi-check-lg"></i> Simpan
+                      </button>
+                    </td>
+                  </tr>
+                  <% }) %>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 3: Override Profile Khusus per Pelanggan -->
+      <div class="card mb16">
+        <div class="card-hd">
+          <h6><i class="bi bi-person-gear"></i> Override Profile Kecepatan per Pelanggan (Opsional)</h6>
+        </div>
+        <div class="card-bd">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">
+            Gunakan bagian ini hanya jika ada pelanggan tertentu yang kecepatannya ingin dibedakan dari Paket Internet-nya (misal promo boost speed atau limit khusus).
+          </div>
+          <form action="/admin/radius/profiles/assign-customer" method="POST" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:end;margin-bottom:16px;">
+            <div class="fg" style="margin:0;">
+              <label class="fl">Pilih Pelanggan</label>
+              <select name="customer_id" class="fs" required>
+                <option value="">-- Pilih Pelanggan --</option>
+                <% _customers.forEach(c => { %>
+                  <option value="<%= c.id %>"><%= c.name %> <%= c.pppoe_username ? '(' + c.pppoe_username + ')' : '' %> — <%= c.package_name || 'Tanpa Paket' %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div class="fg" style="margin:0;">
+              <label class="fl">Profile RADIUS Khusus</label>
+              <select name="radius_profile_id" class="fs">
+                <option value="">-- Ikuti Profile Paket (Hapus Override) --</option>
+                <% _profiles.forEach(pr => { %>
+                  <option value="<%= pr.id %>"><%= pr.name %> (<%= pr.rate_limit %>)</option>
+                <% }) %>
+              </select>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+                <input type="checkbox" name="disconnect_now" value="1" checked>
+                <span>Putus sesi aktif (agar langsung reconnect)</span>
+              </label>
+              <button type="submit" class="btn btn-p btn-sm">
+                <i class="bi bi-check2-circle"></i> Terapkan ke Pelanggan
+              </button>
+            </div>
+          </form>
+
+          <% const _overriddenCustomers = _customers.filter(c => c.radius_profile_id); %>
+          <% if (_overriddenCustomers.length > 0) { %>
+          <div class="tbl-wrap">
+            <table class="dtbl">
+              <thead>
+                <tr>
+                  <th>Pelanggan</th>
+                  <th>Username PPPoE</th>
+                  <th>Paket Utama</th>
+                  <th>Override Profile RADIUS</th>
+                  <th style="width:110px;">Reset</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% _overriddenCustomers.forEach(c => { %>
+                <tr>
+                  <td><strong><%= c.name %></strong></td>
+                  <td><code><%= c.pppoe_username || '-' %></code></td>
+                  <td><%= c.package_name || '-' %></td>
+                  <td>
+                    <span class="badge bs"><%= c.override_profile_name %></span>
+                    <code style="font-size:11px;margin-left:4px;"><%= c.override_rate_limit %></code>
+                  </td>
+                  <td>
+                    <form action="/admin/radius/profiles/assign-customer" method="POST" style="margin:0;">
+                      <input type="hidden" name="customer_id" value="<%= c.id %>">
+                      <input type="hidden" name="radius_profile_id" value="">
+                      <input type="hidden" name="disconnect_now" value="1">
+                      <button type="submit" class="btn btn-g btn-sm" title="Kembalikan mengikuti paket">
+                        <i class="bi bi-arrow-counterclockwise"></i> Reset
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+          <% } %>
+        </div>
+      </div>
     </div>
 
     <!-- TAB 1: PENGATURAN RADIUS -->
@@ -647,6 +887,108 @@
 </div>
 
 <!-- MODAL EDIT NAS -->
+<!-- MODAL TAMBAH / EDIT PROFILE RADIUS -->
+<div class="mo" id="radiusProfileModal">
+  <div class="mb" style="max-width:560px;">
+    <div class="mh">
+      <div class="mt" id="radiusProfileModalTitle"><i class="bi bi-speedometer2"></i> Tambah Profile Kecepatan RADIUS</div>
+      <button type="button" class="mc" onclick="closeModal('radiusProfileModal')">&times;</button>
+    </div>
+    <form action="/admin/radius/profiles/save" method="POST">
+      <input type="hidden" name="id" id="rp_id">
+      <div class="mbody" style="max-height:74vh;overflow-y:auto;">
+        <div class="fg">
+          <label class="fl">Nama Profile <span style="color:#ef4444;">*</span></label>
+          <input type="text" name="name" id="rp_name" class="fc" placeholder="Contoh: Home-10M, Gold-20M, Bisnis-50M" required>
+        </div>
+
+        <div class="form-row">
+          <div class="fg">
+            <label class="fl">Upload (TX Client)</label>
+            <input type="text" name="upload_speed" id="rp_upload" class="fc" placeholder="Contoh: 5M atau 2048k" oninput="updateRateLimitPreview()">
+          </div>
+          <div class="fg">
+            <label class="fl">Download (RX Client)</label>
+            <input type="text" name="download_speed" id="rp_download" class="fc" placeholder="Contoh: 10M atau 15M" oninput="updateRateLimitPreview()">
+          </div>
+        </div>
+
+        <div class="fg">
+          <label class="fl">Atau Isi Langsung Mikrotik-Rate-Limit</label>
+          <input type="text" name="rate_limit" id="rp_rate_limit" class="fc" placeholder="Contoh: 5M/10M atau 5M/10M 10M/20M 5M/10M 8/8 8" required>
+          <small class="text-muted" style="font-size:11px;display:block;margin-top:4px;">
+            Preview otomatis terisi jika Upload &amp; Download diisi di atas. Format MikroTik: <code>upload/download [burst-up/burst-down threshold-up/threshold-down burst-time priority]</code>
+          </small>
+        </div>
+
+        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:14px;">
+          <div style="font-size:12px;font-weight:700;margin-bottom:8px;color:var(--text);">
+            <i class="bi bi-lightning-charge"></i> Pengaturan Burst &amp; Priority (Opsional)
+          </div>
+          <div class="form-row">
+            <div class="fg">
+              <label class="fl" style="font-size:11px;">Burst Upload</label>
+              <input type="text" name="burst_upload" id="rp_burst_up" class="fc" placeholder="cth: 10M" oninput="updateRateLimitPreview()">
+            </div>
+            <div class="fg">
+              <label class="fl" style="font-size:11px;">Burst Download</label>
+              <input type="text" name="burst_download" id="rp_burst_down" class="fc" placeholder="cth: 20M" oninput="updateRateLimitPreview()">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="fg">
+              <label class="fl" style="font-size:11px;">Burst Threshold</label>
+              <input type="text" name="burst_threshold" id="rp_burst_thresh" class="fc" placeholder="cth: 5M/10M" oninput="updateRateLimitPreview()">
+            </div>
+            <div class="fg">
+              <label class="fl" style="font-size:11px;">Burst Time (detik)</label>
+              <input type="text" name="burst_time" id="rp_burst_time" class="fc" placeholder="cth: 8/8" oninput="updateRateLimitPreview()">
+            </div>
+            <div class="fg">
+              <label class="fl" style="font-size:11px;">Priority (1-8)</label>
+              <input type="number" name="priority" id="rp_priority" class="fc" min="1" max="8" value="8" oninput="updateRateLimitPreview()">
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="fg">
+            <label class="fl">IP Pool Khusus (Opsional)</label>
+            <input type="text" name="framed_pool" id="rp_framed_pool" class="fc" placeholder="Kosongkan = pakai pool global">
+          </div>
+          <div class="fg">
+            <label class="fl">Mikrotik-Group (Opsional)</label>
+            <input type="text" name="mikrotik_group" id="rp_mikrotik_group" class="fc" placeholder="Nama PPP Profile di MikroTik">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="fg">
+            <label class="fl">Max Sesi Online (Shared Users)</label>
+            <input type="number" name="shared_users" id="rp_shared_users" class="fc" min="1" max="100" value="1">
+          </div>
+          <div class="fg">
+            <label class="fl">Status</label>
+            <select name="is_active" id="rp_is_active" class="fs">
+              <option value="1">Aktif</option>
+              <option value="0">Non-Aktif</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="fg" style="margin-bottom:0;">
+          <label class="fl">Keterangan (Opsional)</label>
+          <input type="text" name="description" id="rp_description" class="fc" placeholder="Catatan paket / keterangan kecepatan">
+        </div>
+      </div>
+      <div class="mf">
+        <button type="button" class="btn btn-g" onclick="closeModal('radiusProfileModal')">Batal</button>
+        <button type="submit" class="btn btn-p"><i class="bi bi-check-lg"></i> Simpan Profile</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div class="mo" id="editNasModal">
   <div class="mb">
     <div class="mh">
@@ -720,6 +1062,71 @@
     document.getElementById('edit_nas_is_active').value = nas.is_active ? '1' : '0';
     showModal('editNasModal');
   }
+
+  function openAddProfileModal() {
+    document.getElementById('radiusProfileModalTitle').innerHTML = '<i class="bi bi-speedometer2"></i> Tambah Profile Kecepatan RADIUS';
+    document.getElementById('rp_id').value = '';
+    document.getElementById('rp_name').value = '';
+    document.getElementById('rp_upload').value = '5M';
+    document.getElementById('rp_download').value = '10M';
+    document.getElementById('rp_rate_limit').value = '5M/10M';
+    document.getElementById('rp_burst_up').value = '';
+    document.getElementById('rp_burst_down').value = '';
+    document.getElementById('rp_burst_thresh').value = '';
+    document.getElementById('rp_burst_time').value = '';
+    document.getElementById('rp_priority').value = '8';
+    document.getElementById('rp_framed_pool').value = '';
+    document.getElementById('rp_mikrotik_group').value = '';
+    document.getElementById('rp_shared_users').value = '1';
+    document.getElementById('rp_is_active').value = '1';
+    document.getElementById('rp_description').value = '';
+    showModal('radiusProfileModal');
+  }
+
+  function openEditProfileModal(pr) {
+    if (!pr) return;
+    document.getElementById('radiusProfileModalTitle').innerHTML = '<i class="bi bi-pencil-square"></i> Edit Profile Kecepatan RADIUS';
+    document.getElementById('rp_id').value = pr.id || '';
+    document.getElementById('rp_name').value = pr.name || '';
+    document.getElementById('rp_upload').value = pr.upload_speed || '';
+    document.getElementById('rp_download').value = pr.download_speed || '';
+    document.getElementById('rp_rate_limit').value = pr.rate_limit || '';
+    document.getElementById('rp_burst_up').value = pr.burst_upload || '';
+    document.getElementById('rp_burst_down').value = pr.burst_download || '';
+    document.getElementById('rp_burst_thresh').value = pr.burst_threshold || '';
+    document.getElementById('rp_burst_time').value = pr.burst_time || '';
+    document.getElementById('rp_priority').value = pr.priority || '8';
+    document.getElementById('rp_framed_pool').value = pr.framed_pool || '';
+    document.getElementById('rp_mikrotik_group').value = pr.mikrotik_group || '';
+    document.getElementById('rp_shared_users').value = pr.shared_users || '1';
+    document.getElementById('rp_is_active').value = pr.is_active ? '1' : '0';
+    document.getElementById('rp_description').value = pr.description || '';
+    showModal('radiusProfileModal');
+  }
+
+  function updateRateLimitPreview() {
+    const up = document.getElementById('rp_upload').value.trim();
+    const down = document.getElementById('rp_download').value.trim();
+    if (!up || !down) return;
+    let str = up + '/' + down;
+    const bUp = document.getElementById('rp_burst_up').value.trim();
+    const bDown = document.getElementById('rp_burst_down').value.trim();
+    const bThresh = document.getElementById('rp_burst_thresh').value.trim();
+    const bTime = document.getElementById('rp_burst_time').value.trim();
+    const prio = document.getElementById('rp_priority').value.trim();
+    if (bUp && bDown) {
+      str += ' ' + bUp + '/' + bDown + ' ' + (bThresh || (up + '/' + down)) + ' ' + (bTime || '8/8');
+      if (prio) str += ' ' + prio;
+    }
+    document.getElementById('rp_rate_limit').value = str;
+  }
+
+  (function initActiveTab() {
+    const t = '<%= typeof activeTab !== "undefined" ? activeTab : "" %>';
+    if (t && document.getElementById('tab-btn-' + t)) {
+      switchTab(t);
+    }
+  })();
 
   function updateScriptIp(newIp) {
     const el = document.getElementById('mikrotik-script-area');

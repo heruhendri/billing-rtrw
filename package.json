@@ -6,11 +6,12 @@
   "scripts": {
     "start": "node app-customer.js",
     "dev": "nodemon app-customer.js",
+    "test": "node --test --test-force-exit tests/*.test.js",
     "postinstall": "echo 'Install complete. If you used sudo, run: sudo chown -R $USER:$USER .'",
     "fix-permissions": "sudo chown -R $USER:$USER ."
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "^7.0.0-rc11",
+    "@whiskeysockets/baileys": "^7.0.0-rc14",
     "@zxing/library": "^0.21.3",
     "axios": "^1.6.7",
     "better-sqlite3": "^11.3.0",
