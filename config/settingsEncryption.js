@@ -7,12 +7,7 @@ const { logger } = require('./logger');
 
 // Master key untuk encryption (bisa dari environment variable)
 // PENTING: Ganti dengan key yang aman di production
-const DEFAULT_MASTER_KEY = 'default-master-key-change-this-in-production';
-const MASTER_KEY = process.env.SETTINGS_MASTER_KEY || DEFAULT_MASTER_KEY;
-
-if (process.env.NODE_ENV === 'production' && MASTER_KEY === DEFAULT_MASTER_KEY) {
-  logger.error('[Security] SETTINGS_MASTER_KEY belum diset di environment production! Harap set SETTINGS_MASTER_KEY yang acak dan kuat.');
-}
+const MASTER_KEY = process.env.SETTINGS_MASTER_KEY || 'default-master-key-change-this-in-production';
 
 function getMasterKeyForString(keyStr) {
   const hash = crypto.createHash('sha256');
@@ -36,19 +31,7 @@ const SENSITIVE_FIELDS = [
   'midtrans_server_key',
   'telegram_bot_token',
   'xendit_api_key',
-  'xendit_callback_token',
   'duitku_api_key',
-  'digiflazz_api_key',
-  'digiflazz_webhook_secret',
-  'webhook_secret',
-  'fonnte_token',
-  'fonnte_webhook_secret',
-  'meta_access_token',
-  'meta_app_secret',
-  'meta_verify_token',
-  'radius_secret',
-  'voice_api_token',
-  'noc_kiosk_token',
   'session_secret'
 ];
 

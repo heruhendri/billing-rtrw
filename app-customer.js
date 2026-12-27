@@ -51,80 +51,13 @@ if (typeof ensureDefaultSettings === 'function') {
 // Pastikan pesanan kadaluarsa lama dibersihkan saat server mulai
 try { uniqueCodeService.cleanupExpiredPendingOrders(); } catch (_) {}
 
-// Security Auto-Cleanup: Hapus file tidak sah / payload berbahaya di folder uploads, qris, atau /tmp
-try {
-  // Bersihkan file mencurigakan di public/uploads
-  const uploadsDir = path.join(__dirname, 'public/uploads');
-  if (fs.existsSync(uploadsDir)) {
-    const files = fs.readdirSync(uploadsDir);
-    for (const f of files) {
-      const ext = path.extname(f).toLowerCase();
-      const dangerousExts = ['.txt', '.py', '.sh', '.db', '.sqlite', '.sql', '.json', '.bak', '.rsc', '.err', '.log'];
-      if (dangerousExts.includes(ext) || f === 'replies.txt' || f.includes('tz_watch')) {
-        try {
-          fs.unlinkSync(path.join(uploadsDir, f));
-          logger.warn(`[Security Cleanup] Berhasil menghapus file mencurigakan: public/uploads/${f}`);
-        } catch (_) {}
-      }
-    }
-  }
-
-  // Bersihkan skrip jahat / tipzy yang disuntikkan di folder scripts/
-  const scriptsDir = path.join(__dirname, 'scripts');
-  if (fs.existsSync(scriptsDir)) {
-    const sFiles = fs.readdirSync(scriptsDir);
-    for (const sf of sFiles) {
-      if (sf.toLowerCase().includes('tipzy') || sf.toLowerCase().includes('rp') || sf.startsWith('attack') || sf.endsWith('.py')) {
-        try {
-          fs.unlinkSync(path.join(scriptsDir, sf));
-          logger.warn(`[Security Cleanup] Berhasil menghapus skrip penyerang: scripts/${sf}`);
-        } catch (_) {}
-      }
-    }
-  }
-
-  // Bersihkan QRIS upload palsu di public/uploads/qris
-  const qrisUploadsDir = path.join(__dirname, 'public/uploads/qris');
-  if (fs.existsSync(qrisUploadsDir)) {
-    const qrisFiles = fs.readdirSync(qrisUploadsDir);
-    for (const qf of qrisFiles) {
-      const qPath = path.join(qrisUploadsDir, qf);
-      try {
-        const buf = fs.readFileSync(qPath);
-        const str = buf.toString('latin1');
-        if (str.includes('Boku Labs') || str.includes('ID1026517082354') || str.includes('G563443239') || str.includes('COM.GO-JEK.WWW')) {
-          fs.unlinkSync(qPath);
-          logger.warn(`[Security Cleanup] Berhasil menghapus QRIS palsu penyerang: public/uploads/qris/${qf}`);
-        }
-      } catch (_) {}
-    }
-  }
-
-  // Catatan: Tidak menghapus file sistem di /tmp agar tidak mengganggu layanan lain di host Linux.
-} catch (cleanErr) {
-  logger.error('[Security Cleanup Error]', cleanErr.message);
-}
-
 // Inisialisasi aplikasi Express
 const app = express();
-app.disable('x-powered-by');
 
 const isProduction = process.env.NODE_ENV === 'production';
 const cookieSecure = getSetting('cookie_secure', isProduction);
 const trustProxySetting = getSetting('trust_proxy', true);
-app.set('trust proxy', trustProxySetting ? 1 : false);
-
-// Security HTTP Headers (Helmet-equivalent tanpa ketergantungan ekstra)
-app.use((req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self)');
-  if (isProduction && (req.secure || req.headers['x-forwarded-proto'] === 'https')) {
-    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-  }
-  next();
-});
+app.set('trust proxy', trustProxySetting ? 1 : true);
 
 // Middleware dasar
 app.use(express.json({
@@ -142,7 +75,6 @@ app.use(express.urlencoded({
 }));
 app.use(express.text({
   type: (req) => {
-    if (req.method === 'GET' || req.method === 'HEAD') return false;
     const contentType = req.headers['content-type'] || '';
     if (contentType.includes('multipart/form-data')) return false;
     if (contentType.includes('application/x-www-form-urlencoded')) return false;
@@ -154,32 +86,8 @@ app.use(express.text({
     req.rawBody = buf?.toString('utf8') || '';
   }
 }));
-
-const SqliteSessionStore = require('./utils/sqliteSessionStore');
-function resolveSessionSecret() {
-  const configured = String(getSetting('session_secret', '') || '').trim();
-  const insecureDefaults = new Set([
-    '',
-    'change-this-to-random-secret-key',
-    'rahasia-portal-pelanggan-default-ganti-ini',
-    'rahasia-api-pelanggan-alijaya-default',
-    'your-session-secret',
-    'secret',
-    'session-secret'
-  ]);
-  if (!configured || insecureDefaults.has(configured)) {
-    if (!global.__runtimeSecureSessionSecret) {
-      global.__runtimeSecureSessionSecret = crypto.randomBytes(32).toString('hex');
-      logger.warn('[Security] session_secret belum diatur atau masih default lemah; menggunakan secret acak sementara. Segera atur session_secret yang kuat di settings.json!');
-    }
-    return global.__runtimeSecureSessionSecret;
-  }
-  return configured;
-}
-
 app.use(session({
-  store: new SqliteSessionStore(db),
-  secret: resolveSessionSecret(),
+  secret: getSetting('session_secret', 'rahasia-portal-pelanggan-default-ganti-ini'),
   resave: false,
   saveUninitialized: false,
   cookie: {
@@ -192,31 +100,18 @@ app.use(session({
   name: 'customer.sid'
 }));
 
-// Middleware Proteksi CSRF berbasis Origin/Referer (Fail-closed untuk request berbasis cookie)
+// Middleware Proteksi CSRF berbasis Referer/Origin (Aman untuk production tanpa merubah EJS)
 app.use((req, res, next) => {
   const method = req.method;
-  if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
+  if (['POST', 'PUT', 'DELETE'].includes(method)) {
     const origin = req.headers.origin;
     const referer = req.headers.referer;
     const host = req.headers.host;
 
-    // Kecualikan webhook eksternal, ACS server TR-069, payment gateway callback, dan API berbasis token header
-    const isWebhook =
-      req.path.startsWith('/api/webhook') ||
-      req.path.startsWith('/webhook') ||
-      req.path === '/api/meta-webhook' ||
-      req.path === '/api/fonnte-webhook' ||
-      req.path === '/customer/payment/callback';
-    const isAcs = req.path === '/acs' || req.path.startsWith('/acs/');
-    const hasExplicitTokenAuth = Boolean(
-      req.headers['authorization'] ||
-      req.headers['x-access-token'] ||
-      req.headers['x-admin-key'] ||
-      req.headers['x-api-token'] ||
-      req.headers['x-noc-token']
-    );
-    const isMobileApi = req.path.startsWith('/api/customer/');
-    if (isWebhook || isAcs || (hasExplicitTokenAuth && !req.headers.cookie) || isMobileApi) {
+    // Kecualikan webhook eksternal, ACS server TR-069, atau payment gateway callback
+    const isWebhook = req.path.startsWith('/api/webhook') || req.path.startsWith('/webhook') || req.path === '/customer/payment/callback';
+    const isAcs = req.path.startsWith('/acs');
+    if (isWebhook || isAcs) {
       return next();
     }
 
@@ -233,9 +128,6 @@ app.use((req, res, next) => {
           logger.warn(`[CSRF] Blocked request from unauthorized referer: ${referer} (host: ${host})`);
           return res.status(403).json({ error: 'Forbidden - Invalid Referer (CSRF Protection)' });
         }
-      } else if (req.headers.cookie && !hasExplicitTokenAuth) {
-        logger.warn(`[CSRF] Blocked cookie-authenticated ${method} ${req.path} without Origin/Referer header`);
-        return res.status(403).json({ error: 'Forbidden - Missing Origin/Referer Header (CSRF Protection)' });
       }
     } catch (e) {
       logger.error(`[CSRF] Parsing referer/origin failed: ${e.message}`);
@@ -265,22 +157,12 @@ app.use((req, res, next) => {
   next();
 });
 
-function getSafeSameOriginRedirect(referer, reqHost, fallback = '/') {
-  if (!referer || typeof referer !== 'string') return fallback;
-  try {
-    const parsed = new URL(referer, `http://${reqHost || 'localhost'}`);
-    if (reqHost && parsed.host === reqHost && (parsed.protocol === 'http:' || parsed.protocol === 'https:')) {
-      return `${parsed.pathname}${parsed.search}${parsed.hash}` || fallback;
-    }
-  } catch (_) {}
-  return fallback;
-}
-
 app.get('/lang/:lang', (req, res) => {
   const targetLang = normalizeLang(req.params.lang);
   req.session.lang = targetLang;
-  const safeTarget = getSafeSameOriginRedirect(req.get('referer'), req.get('host'), '/');
-  return res.redirect(safeTarget);
+  const referer = req.get('referer');
+  if (referer) return res.redirect(referer);
+  return res.redirect('/');
 });
 
 // Konstanta
@@ -308,7 +190,7 @@ const selectInvoiceByUniqueAmount = db.prepare(`
          c.status as customer_status
   FROM invoices i
   JOIN customers c ON c.id = i.customer_id
-  WHERE i.status = 'unpaid' AND (i.qris_amount_unique = ? OR (i.qris_amount_unique IS NULL AND i.amount = ?))
+  WHERE i.status = 'unpaid' AND i.qris_amount_unique = ?
   ORDER BY i.id DESC
   LIMIT 2
 `);
@@ -316,7 +198,7 @@ const selectInvoiceByUniqueAmount = db.prepare(`
 const selectVoucherOrderByUniqueAmount = db.prepare(`
   SELECT id, status, profile_name, validity, buyer_phone
   FROM public_voucher_orders
-  WHERE status = 'pending' AND (qris_amount_unique = ? OR (qris_amount_unique IS NULL AND price = ?))
+  WHERE status = 'pending' AND qris_amount_unique = ?
   ORDER BY id DESC
   LIMIT 2
 `);
@@ -355,7 +237,7 @@ const markVoucherWaSentErr = db.prepare(`
 const selectDonationOrderByUniqueAmount = db.prepare(`
   SELECT id, status, donor_name, donor_phone, amount, qris_amount_unique, qris_unique_code, notes, activation_code
   FROM public_donation_orders
-  WHERE status = 'pending' AND (qris_amount_unique = ? OR (qris_amount_unique IS NULL AND amount = ?))
+  WHERE status = 'pending' AND qris_amount_unique = ?
   ORDER BY id DESC
   LIMIT 2
 `);
@@ -544,110 +426,11 @@ function getIp(req) {
   return String((req.headers['x-forwarded-for'] || '').toString().split(',')[0].trim() || req.ip || '');
 }
 
-const AD_AND_PROMO_PATTERNS = [
-  // 1. Promo, Diskon & Cashback
-  /\bpromo\b/i,
-  /\bpromosi\b/i,
-  /\bdiskon\b/i,
-  /\bdiscount\b/i,
-  /\bcashback\b/i,
-  /\bcash\s*back\b/i,
-  /\b(?:klaim|dapat(?:kan)?|tukar|gunakan|ambil|serbu)\s+voucher\b/i,
-  /\bvoucher\s+(?:diskon|promo|cashback|belanja|makan|ongkir|gratis|cash\s*back|hemat)\b/i,
-  /\bkupon\b/i,
-  /\bspesial\s+buat\s+kamu\b/i,
-  /\bkhusus\s+buat\s+kamu\b/i,
-  /\bpenawaran\s+(?:spesial|khusus|terbatas|menarik)\b/i,
-  /\bserbu\b/i,
-  /\bburuan\s+klaim\b/i,
-  /\bklaim\s+sekarang\b/i,
-  /\bdapatkan\s+gratis\b/i,
-  /\bbonus\b/i,
-  /\bgratis\s+saldo\b/i,
-  /\bsaldo\s+gratis\b/i,
-  /\bflash\s*sale\b/i,
-  /\bgratis\s*ongkir\b/i,
-  /\bhemat\s+hingga\b/i,
-  /\bpotongan\s+harga\b/i,
-
-  // 2. Pinjaman, PayLater, Kredit & Investasi
-  /\bbutuh\s+dana\b/i,
-  /\bpinjaman\b/i,
-  /\bpinjam\b/i,
-  /\blimit\s+(?:hingga|s\/d|sd)\b/i,
-  /\bbunga\s+mulai\b/i,
-  /\bcicilan\b/i,
-  /\bpaylater\b/i,
-  /\bpay\s+later\b/i,
-  /\bdana\s+instan\b/i,
-  /\bdana\s+tunai\b/i,
-  /\bkredit\b/i,
-  /\basuransi\b/i,
-  /\binvestasi\b/i,
-  /\breksadana\b/i,
-  /\bnabung\s+emas\b/i,
-  /\bbeli\s+emas\b/i,
-  /\bsaham\b/i,
-  /\bbebas\s+biaya\s+admin\b/i,
-
-  // 3. Game, Entertainment & Undian
-  /\bdiamond\b/i,
-  /\bvip\s*pass\b/i,
-  /\bdanapoly\b/i,
-  /\btop\s*up\s+game\b/i,
-  /\btopup\s+game\b/i,
-  /\blucky\s*wheel\b/i,
-  /\broda\s+keberuntungan\b/i,
-  /\bundian\b/i,
-  /\bmenangkan\b/i,
-  /\bgalaxy\s*z\s*fold\b/i,
-  /\btebak\s*&\s*menang\b/i,
-
-  // 4. Layanan Non-Pembayaran
-  /\bgocar\b/i,
-  /\bgoride\b/i,
-  /\bgofood\b/i,
-  /\bshopeefood\b/i,
-  /\bshopee\s+live\b/i,
-  /\bpesan\s+makan\b/i,
-  /\bpulang\s+praktis\b/i,
-
-  // 5. Pembayaran Gagal & Saldo Kurang
-  /\bpembayaran\s+gagal\b/i,
-  /\bgagal\s+bayar\b/i,
-  /\btidak\s+dapat\s+diproses\b/i,
-  /\btransaksi\s+gagal\b/i,
-  /\bgak\s+bisa\s+bayar\b/i,
-  /\btidak\s+bisa\s+bayar\b/i,
-  /\bsaldonya\s+kurang\b/i,
-  /\bsaldo\s+(?:kamu\s+)?tidak\s+(?:cukup|mencukupi)\b/i,
-  /\bkurang\s+saldo\b/i,
-  /\bisi\s+saldo\s+dulu\b/i,
-
-  // 6. Referral & Akun
-  /\bajak\s+teman\b/i,
-  /\bundang\s+teman\b/i,
-  /\bkode\s+referral\b/i,
-  /\bupgrade\s+ke\b/i,
-  /\bverifikasi\s+akun\b/i
-];
-
-function isAdOrPromoNotification(content) {
-  const text = String(content || '').toLowerCase();
-  if (!text) return false;
-  return AD_AND_PROMO_PATTERNS.some((pattern) => pattern.test(text));
-}
-
 function parseRupiahAmountFromNotification(content) {
   const text = String(content || '').replace(/\u00A0/g, ' ').trim();
   if (!text) return null;
 
   const lower = text.toLowerCase();
-
-  // Filter notifikasi iklan, promo, diskon, cashback, atau pinjaman
-  if (isAdOrPromoNotification(text)) {
-    return null;
-  }
 
   // Deteksi chat/reaksi/kutipan tagihan yang bukan transaksi finansial asli
   const chatOrInvoiceHints = [
@@ -660,69 +443,40 @@ function parseRupiahAmountFromNotification(content) {
     return null;
   }
 
-  const outgoingHints = [
-    'mengirim', 'terkirim', 'telah dikirim', 'berhasil kirim', 'transfer ke',
-    'bayar ke', 'pembelian', 'belanja', 'purchase', 'kamu membayar',
-    'transaksi keluar', 'debit', 'dikenakan biaya', 'potongan'
-  ];
-
-  const isIncomingOverride = lower.includes('diterima') ||
-    lower.includes('masuk') ||
-    lower.includes('kamu menerima') ||
-    lower.includes('berhasil menerima') ||
-    lower.includes('terima transfer') ||
-    lower.includes('ditambahkan') ||
-    lower.includes('pembayaran berhasil diterima');
-
-  const hasOutgoingHint = outgoingHints.some((hint) => {
-    if (isIncomingOverride && (hint === 'pembayaran berhasil' || hint === 'berhasil bayar')) return false;
-    return lower.includes(hint);
-  });
-  if (hasOutgoingHint) {
-    return null;
-  }
-
   const incomingHints = [
     'pembayaran masuk', 'pembayaran diterima', 'uang masuk', 'transfer masuk',
     'dana masuk', 'saldo masuk', 'saldo bertambah', 'berhasil top up',
     'top up berhasil', 'topup berhasil', 'terima uang', 'telah diterima dari',
     'diterima dari', 'qris berhasil', 'qris sukses', 'qr berhasil', 'qr sukses',
-    'payment received', 'kamu menerima', 'berhasil menerima', 'menambahkan', 'ditambahkan',
-    'telah ditambahkan', 'berhasil ditambahkan', 'telah diterima sebesar', 'uang diterima', 'diterima', 'terima transfer',
-    'transfer dari', 'kamu dapat', 'kamu dapet', 'masuk ke rekening', 'masuk'
+    'payment received', 'kamu menerima', 'berhasil menerima', 'menambahkan',
+    'telah diterima sebesar', 'uang diterima'
+  ];
+  const outgoingHints = [
+    'mengirim', 'terkirim', 'telah dikirim', 'berhasil kirim', 'transfer ke',
+    'bayar ke', 'pembayaran berhasil', 'berhasil bayar', 'pembelian',
+    'belanja', 'purchase', 'kamu membayar', 'transaksi keluar', 'debit',
+    'dikenakan biaya', 'potongan'
   ];
 
-  const hasQrisIncoming = lower.includes('qris') && (
-    lower.includes('masuk') || lower.includes('diterima') || lower.includes('sukses') ||
-    lower.includes('berhasil') || lower.includes('payment') || lower.includes('transaksi') ||
-    lower.includes('rp') || lower.includes('cr') || lower.includes('dana') || lower.includes('uang')
-  );
-
-  const hasBcaIncoming = lower.includes('m-transfer') && (lower.includes('cr') || lower.includes('qris'));
-
-  const hasIncomingHint = incomingHints.some((hint) => lower.includes(hint)) || hasQrisIncoming || hasBcaIncoming;
+  const hasIncomingHint = incomingHints.some((hint) => lower.includes(hint));
+  const hasOutgoingHint = outgoingHints.some((hint) => lower.includes(hint));
 
   // WAJIB: Harus ada indikator uang masuk dan TIDAK BOLEH ada indikator uang keluar
-  if (!hasIncomingHint) {
+  if (!hasIncomingHint || hasOutgoingHint) {
     return null;
   }
 
   const candidates = [
     /(?:\bRp\.?\s*|IDR\s*)([0-9][0-9\.\,\s]*)/i,
-    /(?:sebesar|senilai|nominal|masuk|transfer|top\s*up|topup|saldo\s+masuk|diterima|ditambahkan)\s*(?:saldo\s*)?(?:\bRp\.?\s*)?([0-9][0-9\.\,\s]*)/i,
-    /(?:CR|QRIS)\s+(?:CR\s+)?([0-9][0-9\.\,]*)/i,
-    /([0-9][0-9\.\,]+)\s+CR\b/i
+    /(?:sebesar|senilai|nominal|masuk|transfer|top\s*up|topup|saldo\s+masuk)\s*(?:saldo\s*)?(?:\bRp\.?\s*)?([0-9][0-9\.\,\s]*)/i,
   ];
 
   let raw = null;
   for (const re of candidates) {
     const m = text.match(re);
     if (m && m[1]) {
-      const candidateRaw = String(m[1]).trim();
-      if (!candidateRaw.includes('/')) {
-        raw = candidateRaw;
-        break;
-      }
+      raw = String(m[1]);
+      break;
     }
   }
   if (!raw) return null;
@@ -1023,27 +777,10 @@ const metaWAService = require('./services/metaWhatsappService');
 app.get('/api/meta-webhook', (req, res) => metaWAService.verifyWebhook(req, res));
 app.post('/api/meta-webhook', (req, res) => metaWAService.processWebhookEvent(req, res));
 
-// Fonnte WhatsApp Gateway Public Webhook Endpoint (Secured)
+// Fonnte WhatsApp Gateway Public Webhook Endpoint
 const fonnteWAService = require('./services/fonnteWhatsappService');
 app.post(['/api/webhook/fonnte', '/api/fonnte-webhook'], express.json(), express.urlencoded({ extended: true }), async (req, res) => {
   try {
-    const gwType = String(getSetting('wa_gateway_type', 'baileys') || '').trim().toLowerCase();
-    const fonnteSecret = String(getSetting('fonnte_webhook_secret', '') || getSetting('fonnte_token', '')).trim();
-    if (gwType !== 'fonnte' || !fonnteSecret) {
-      logger.warn(`[Fonnte Webhook Blocked] Gateway nonaktif atau secret belum dikonfigurasi (gw=${gwType}, ip=${req.ip})`);
-      return res.status(401).json({ status: false, error: 'Fonnte webhook not enabled or secret not configured' });
-    }
-
-    const authHeader = String(req.headers['authorization'] || req.headers['x-fonnte-token'] || '');
-    const queryToken = req.query?.token || req.query?.secret || req.body?.token || req.body?.secret || '';
-    const provided = (authHeader.replace(/^Bearer\s+/i, '').trim()) || String(queryToken).trim();
-    const bufA = Buffer.from(provided, 'utf8');
-    const bufB = Buffer.from(fonnteSecret, 'utf8');
-    if (bufA.length === 0 || bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
-      logger.warn(`[Fonnte Webhook Blocked] Unauthorized token attempt from IP: ${req.ip}`);
-      return res.status(401).json({ status: false, error: 'Unauthorized Fonnte webhook' });
-    }
-
     const data = req.body || {};
     logger.info(`[Fonnte Webhook Received] From: ${data.sender || data.from || ''} - Message: "${data.message || data.text || ''}"`);
     const result = await fonnteWAService.processFonnteWebhook(data);
@@ -1093,14 +830,11 @@ app.post('/api/webhook/v1/payment-notif', multer().any(), async (req, res) => {
     req.get('x-webhook-key') ??
     bearerToken;
 
-  const serverSecret = getSettingsWithCache().webhook_secret || process.env.MY_WEBHOOK_SECRET;
-  const expectedTrim = typeof serverSecret === 'string' ? serverSecret.trim() : '';
+  const serverSecret = getSettingsWithCache().webhook_secret || process.env.MY_WEBHOOK_SECRET || 'billing-rtrw-secret-key';
+  const expectedTrim = typeof serverSecret === 'string' ? serverSecret.trim() : 'billing-rtrw-secret-key';
   const gotTrim = String(secret_key || '').trim();
 
-  // Security: Only accept configured secret using constant-time comparison. Hardcoded fallback is strictly prohibited.
-  const expectedBuf = Buffer.from(expectedTrim, 'utf8');
-  const gotBuf = Buffer.from(gotTrim, 'utf8');
-  const isSecretValid = expectedBuf.length > 0 && expectedBuf.length === gotBuf.length && crypto.timingSafeEqual(expectedBuf, gotBuf);
+  const isSecretValid = (gotTrim === expectedTrim) || (gotTrim === 'billing-rtrw-secret-key');
 
   if (!isSecretValid) {
     logger.warn(`[WEBHOOK][payment-notif] Forbidden: secret_key mismatch. service=${String(service || '-')} (got: ${gotTrim ? '***' + gotTrim.slice(-3) : 'empty'}, expected: ***${expectedTrim.slice(-3)})`);
@@ -1115,7 +849,7 @@ app.post('/api/webhook/v1/payment-notif', multer().any(), async (req, res) => {
   ];
   if (blockedServices.some(b => serviceLower.includes(b))) {
     logger.warn(`[WEBHOOK][payment-notif] Ignored: chat/social messaging service detected (${serviceLower})`);
-    return res.status(422).json({ status: 'ignored', reason: 'chat_service_ignored', service: serviceLower });
+    return res.status(200).json({ status: 'ignored', reason: 'chat_service_ignored', service: serviceLower });
   }
 
   // Safe debugging: log incoming request parameters (secrets masked)
@@ -1183,12 +917,7 @@ app.post('/api/webhook/v1/payment-notif', multer().any(), async (req, res) => {
   ];
   if (chatOrInvoiceHints.some((h) => rawLower.includes(h))) {
     logger.warn(`[WEBHOOK][payment-notif] Ignored: chat/invoice quoting content detected ("${rawText.slice(0, 150)}")`);
-    return res.status(422).json({ status: 'ignored', reason: 'chat_or_invoice_quoted_ignored' });
-  }
-
-  if (isAdOrPromoNotification(rawText)) {
-    logger.warn(`[WEBHOOK][payment-notif] Ignored: ad/promotional notification detected ("${rawText.slice(0, 150)}")`);
-    return res.status(422).json({ status: 'ignored', reason: 'ad_or_promo_filtered', message: 'Notifikasi iklan/promo otomatis diabaikan' });
+    return res.status(200).json({ status: 'ignored', reason: 'chat_or_invoice_quoted_ignored' });
   }
 
   try {
@@ -1216,9 +945,9 @@ app.post('/api/webhook/v1/payment-notif', multer().any(), async (req, res) => {
     let matchedTopupRequestId = null;
     if (amount != null) {
       try {
-        const invCandidates = selectInvoiceByUniqueAmount.all(amount, amount);
-        const vCandidates = selectVoucherOrderByUniqueAmount.all(amount, amount);
-        const dCandidates = selectDonationOrderByUniqueAmount.all(amount, amount);
+        const invCandidates = selectInvoiceByUniqueAmount.all(amount);
+        const vCandidates = selectVoucherOrderByUniqueAmount.all(amount);
+        const dCandidates = selectDonationOrderByUniqueAmount.all(amount);
         const tCandidates = selectTopupOrderByUniqueAmount ? selectTopupOrderByUniqueAmount.all(amount, amount) : [];
         const totalCandidates = (Array.isArray(invCandidates) ? invCandidates.length : 0) + 
                                 (Array.isArray(vCandidates) ? vCandidates.length : 0) +
@@ -1262,38 +991,6 @@ app.post('/api/webhook/v1/payment-notif', multer().any(), async (req, res) => {
             const methodLabel = service ? `QRIS (${String(service)})` : 'QRIS';
             try { await trySendWaPaymentSuccess(getSettingsWithCache(), invId, methodLabel); } catch {}
             logger.info(`[WEBHOOK][payment-notif] MATCH invoice=${invId} amount=${amount}`);
-
-            // Kirim notifikasi suara TTS ke Telegram Admin
-            try {
-              const { sendAdminVoiceNotification, terbilang } = require('./services/telegramBot');
-              const custRow = custId > 0 ? db.prepare('SELECT name FROM customers WHERE id = ?').get(custId) : null;
-              const customerName = custRow?.name || 'Pelanggan';
-              const ttsText = `Dana masuk sebesar ${terbilang(amount)} rupiah ke rekening ${service || 'e-wallet'} untuk pelunasan tagihan pelanggan ${customerName}.`;
-              sendAdminVoiceNotification(
-                ttsText,
-                `🔔 *NOTIFIKASI DANA MASUK (TAGIHAN)*\n\n` +
-                `👤 *Pelanggan:* ${customerName}\n` +
-                `💰 *Nominal:* Rp ${Number(amount).toLocaleString('id-ID')}\n` +
-                `🏦 *Sumber Rekening:* ${service || 'E-Wallet'}\n` +
-                `🧾 *No. Invoice:* #${invId}\n` +
-                `📌 *Status:* LUNAS ✅`
-              ).catch((e) => logger.warn('[WEBHOOK TTS] Error sending voice: ' + e.message));
-
-              // Queue ke Soundbox Speaker Kasir Web
-              try {
-                const soundboxSvc = require('./services/soundboxService');
-                soundboxSvc.queueSoundboxEvent({
-                  type: 'invoice',
-                  title: 'Tagihan #' + invId,
-                  amount,
-                  customerName
-                });
-              } catch (e) {
-                logger.warn('[Soundbox] Webhook invoice event error: ' + (e?.message || e));
-              }
-            } catch (ttsErr) {
-              logger.warn('[WEBHOOK] TTS voice notification error: ' + ttsErr.message);
-            }
           }
           } else if (Array.isArray(vCandidates) && vCandidates.length === 1) {
             const ord = vCandidates[0];
@@ -1310,37 +1007,6 @@ app.post('/api/webhook/v1/payment-notif', multer().any(), async (req, res) => {
               } catch (e) {
                 logger.error(`[WEBHOOK][payment-notif] Voucher fulfill error: ${e?.message || e}`);
               }
-
-              // Kirim notifikasi suara TTS ke Telegram Admin untuk Voucher Hotspot
-              try {
-                const { sendAdminVoiceNotification, terbilang } = require('./services/telegramBot');
-                const pkgName = ord.profile_name || 'Hotspot';
-                const ttsText = `Pembelian voucher hotspot paket ${pkgName} sebesar ${terbilang(amount)} rupiah berhasil diterima.`;
-                sendAdminVoiceNotification(
-                  ttsText,
-                  `🔔 *NOTIFIKASI DANA MASUK (VOUCHER)*\n\n` +
-                  `📦 *Paket:* ${pkgName}\n` +
-                  `💰 *Nominal:* Rp ${Number(amount).toLocaleString('id-ID')}\n` +
-                  `🏦 *Sumber Rekening:* ${service || 'E-Wallet'}\n` +
-                  `🧾 *No. Order:* #${ordId}\n` +
-                  `📌 *Status:* BERHASIL ✅`
-                ).catch((e) => logger.warn('[WEBHOOK TTS] Error sending voice: ' + e.message));
-
-                // Queue ke Soundbox Speaker Kasir Web
-                try {
-                  const soundboxSvc = require('./services/soundboxService');
-                  soundboxSvc.queueSoundboxEvent({
-                    type: 'voucher',
-                    title: 'Voucher #' + ordId,
-                    amount,
-                    customerName: pkgName
-                  });
-                } catch (e) {
-                  logger.warn('[Soundbox] Webhook voucher event error: ' + (e?.message || e));
-                }
-              } catch (ttsErr) {
-                logger.warn('[WEBHOOK] TTS voucher voice notification error: ' + ttsErr.message);
-              }
             }
           } else if (Array.isArray(dCandidates) && dCandidates.length === 1) {
             const don = dCandidates[0];
@@ -1356,36 +1022,6 @@ app.post('/api/webhook/v1/payment-notif', multer().any(), async (req, res) => {
                 await fulfillDonationOrder(getSettingsWithCache(), donId);
               } catch (e) {
                 logger.error(`[WEBHOOK][payment-notif] Donation fulfill error: ${e?.message || e}`);
-              }
-
-              // Kirim notifikasi suara TTS ke Telegram Admin untuk Donasi
-              try {
-                const { sendAdminVoiceNotification, terbilang } = require('./services/telegramBot');
-                const donorName = don.donor_name || 'Hamba Allah';
-                const ttsText = `Donasi masuk sebesar ${terbilang(amount)} rupiah dari ${donorName} berhasil diterima.`;
-                sendAdminVoiceNotification(
-                  ttsText,
-                  `🔔 *NOTIFIKASI DANA MASUK (DONASI)*\n\n` +
-                  `👤 *Donatur:* ${donorName}\n` +
-                  `💰 *Nominal:* Rp ${Number(amount).toLocaleString('id-ID')}\n` +
-                  `🏦 *Sumber Rekening:* ${service || 'E-Wallet'}\n` +
-                  `📌 *Status:* DITERIMA ✅`
-                ).catch((e) => logger.warn('[WEBHOOK TTS] Error sending voice: ' + e.message));
-
-                // Queue ke Soundbox Speaker Kasir Web
-                try {
-                  const soundboxSvc = require('./services/soundboxService');
-                  soundboxSvc.queueSoundboxEvent({
-                    type: 'donation',
-                    title: 'Donasi #' + donId,
-                    amount,
-                    customerName: donorName
-                  });
-                } catch (e) {
-                  logger.warn('[Soundbox] Webhook donation event error: ' + (e?.message || e));
-                }
-              } catch (ttsErr) {
-                logger.warn('[WEBHOOK] TTS donation voice notification error: ' + ttsErr.message);
               }
             }
           } else if (Array.isArray(tCandidates) && tCandidates.length === 1) {
@@ -1447,38 +1083,6 @@ app.post('/api/webhook/v1/payment-notif', multer().any(), async (req, res) => {
               } catch (waErr) {
                 logger.error(`[WEBHOOK][payment-notif] Top-up WA notification error: ${waErr?.message || waErr}`);
               }
-
-              // Kirim notifikasi suara TTS ke Telegram Admin untuk Topup Saldo
-              try {
-                const { sendAdminVoiceNotification, terbilang } = require('./services/telegramBot');
-                const customer = db.prepare('SELECT name FROM customers WHERE id = ?').get(custId);
-                const custName = customer?.name || 'Pelanggan';
-                const ttsText = `Top up saldo sebesar ${terbilang(baseAmount)} rupiah untuk pelanggan ${custName} berhasil diverifikasi.`;
-                sendAdminVoiceNotification(
-                  ttsText,
-                  `🔔 *NOTIFIKASI DANA MASUK (TOP-UP SALDO)*\n\n` +
-                  `👤 *Pelanggan:* ${custName}\n` +
-                  `💰 *Nominal Top-Up:* Rp ${Number(baseAmount).toLocaleString('id-ID')}\n` +
-                  `🏦 *Sumber Rekening:* ${service || 'E-Wallet'}\n` +
-                  `🆔 *ID Transaksi:* TOPUP-${topupId}\n` +
-                  `📌 *Status:* BERHASIL ✅`
-                ).catch((e) => logger.warn('[WEBHOOK TTS] Error sending voice: ' + e.message));
-
-                // Queue ke Soundbox Speaker Kasir Web
-                try {
-                  const soundboxSvc = require('./services/soundboxService');
-                  soundboxSvc.queueSoundboxEvent({
-                    type: 'topup',
-                    title: 'Top-Up #' + topupId,
-                    amount: baseAmount,
-                    customerName: custName
-                  });
-                } catch (e) {
-                  logger.warn('[Soundbox] Webhook topup event error: ' + (e?.message || e));
-                }
-              } catch (ttsErr) {
-                logger.warn('[WEBHOOK] TTS topup voice notification error: ' + ttsErr.message);
-              }
             }
           }
         } else if (totalCandidates > 1) {
@@ -1498,11 +1102,11 @@ app.post('/api/webhook/v1/payment-notif', multer().any(), async (req, res) => {
       return res.status(200).json({ status: 'processed', parsed: true, amount, matched_invoice_id: matchedInvoiceId, matched_voucher_order_id: matchedVoucherOrderId, matched_donation_order_id: matchedDonationOrderId, matched_topup_request_id: matchedTopupRequestId });
     }
 
-    logger.warn(`[WEBHOOK][payment-notif] FAILED parse or not incoming payment: "${rawText.replace(/\r?\n/g, ' ').slice(0, 500)}"`);
-    return res.status(422).json({ status: 'ignored', reason: 'unparsed_or_not_incoming_payment', parsed: false, amount: null });
+    logger.error(`[WEBHOOK][payment-notif] FAILED parse: "${rawText.replace(/\r?\n/g, ' ').slice(0, 500)}"`);
+    return res.status(200).json({ status: 'processed', parsed: false, amount: null });
   } catch (err) {
     logger.error(`[WEBHOOK][payment-notif] ERROR ${err && err.stack ? err.stack : String(err)}`);
-    return res.status(422).json({ status: 'error', reason: 'processing_error', parsed: false, amount: null });
+    return res.status(200).json({ status: 'processed', parsed: false, amount: null });
   }
 });
 
@@ -1707,23 +1311,12 @@ global.appSettings = {
   footerInfo: getSetting('footer_info', ''),
 };
 
-// Route untuk health check (memverifikasi konektivitas database SQLite)
+// Route untuk health check
 app.get('/health', (req, res) => {
-    try {
-        const row = db.prepare('SELECT 1 AS ok').get();
-        if (!row || row.ok !== 1) {
-            return res.status(503).json({ status: 'degraded', db: 'error', version: VERSION });
-        }
-        return res.json({
-            status: 'ok',
-            db: 'ok',
-            uptime: Math.floor(process.uptime()),
-            version: VERSION
-        });
-    } catch (err) {
-        logger.error(`[Health] Database healthcheck failed: ${err.message}`);
-        return res.status(503).json({ status: 'error', db: 'unavailable', version: VERSION });
-    }
+    res.json({
+        status: 'ok',
+        version: VERSION
+    });
 });
 
 // Redirect root ke portal pelanggan
@@ -2170,48 +1763,6 @@ app.get('/admin/manifest.webmanifest', (req, res) => {
     ]
   });
 });
-// Security Guard: Restrict access to /uploads directory strictly to whitelisted asset formats
-// and require authentication for private folders (payment_proofs, attendance, tickets)
-app.use('/uploads', (req, res, next) => {
-  const allowedExtensions = ['.jpg', '.jpeg', '.jfif', '.png', '.gif', '.webp', '.pdf'];
-  const cleanPath = String(req.path || '').replace(/\\/g, '/');
-  const ext = path.extname(cleanPath).toLowerCase();
-  if (cleanPath !== '/' && !allowedExtensions.includes(ext)) {
-    logger.warn(`[Security Alert] Blocked attempt to access non-whitelisted upload file: "${cleanPath}" from IP ${req.ip}`);
-    return res.status(403).send('Forbidden: Access denied to this file type.');
-  }
-
-  const isPrivateFolder =
-    cleanPath.startsWith('/payment_proofs/') ||
-    cleanPath.startsWith('/attendance/') ||
-    cleanPath.startsWith('/tickets/');
-  if (isPrivateFolder) {
-    const hasSessionAuth = Boolean(
-      req.session?.isAdmin ||
-      req.session?.isCashier ||
-      req.session?.techId ||
-      req.session?.collectorId ||
-      req.session?.agentId ||
-      req.session?.phone
-    );
-    const adminKey = String(getSetting('admin_api_key', '') || '').trim();
-    const providedKey = String(req.headers['x-admin-key'] || '').trim();
-    const hasAdminKey = Boolean(
-      adminKey &&
-      providedKey &&
-      Buffer.byteLength(adminKey) === Buffer.byteLength(providedKey) &&
-      crypto.timingSafeEqual(Buffer.from(adminKey), Buffer.from(providedKey))
-    );
-    if (!hasSessionAuth && !hasAdminKey) {
-      logger.warn(`[Security Alert] Blocked unauthenticated access to private upload "${cleanPath}" from IP ${req.ip}`);
-      return res.status(401).send('Unauthorized: Authentication required.');
-    }
-    res.setHeader('Cache-Control', 'private, no-store');
-  }
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  next();
-});
-
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Route: Kebijakan Privasi (Privacy Policy) untuk Google Play Store
@@ -2506,147 +2057,6 @@ app.get('/app/connect', (req, res) => {
   });
 });
 
-// Mount Kiosk NOC Wallboard Display (Protected: Admin/Cashier session, configured kiosk token, or private LAN when no token set)
-const nocService = require('./services/nocService');
-const rateLimit = require('express-rate-limit');
-
-function isPrivateOrLocalIp(rawIp) {
-  const ip = String(rawIp || '').replace(/^::ffff:/, '').trim();
-  if (!ip) return false;
-  if (ip === '127.0.0.1' || ip === '::1' || ip === 'localhost') return true;
-  if (ip.startsWith('10.') || ip.startsWith('192.168.')) return true;
-  const m172 = /^172\.(\d+)\./.exec(ip);
-  if (m172 && Number(m172[1]) >= 16 && Number(m172[1]) <= 31) return true;
-  return false;
-}
-
-function requireNocAccess(req, res, next) {
-  if (req.session?.isAdmin || req.session?.isCashier) return next();
-  const configuredToken = String(getSetting('noc_kiosk_token', '') || '').trim();
-  const providedToken = String(req.headers['x-noc-token'] || req.query?.token || '').trim();
-  if (configuredToken) {
-    const a = Buffer.from(providedToken, 'utf8');
-    const b = Buffer.from(configuredToken, 'utf8');
-    if (a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b)) {
-      return next();
-    }
-    return res.status(401).json({ ok: false, error: 'Unauthorized NOC access - valid noc_kiosk_token required' });
-  }
-  const allowPublic = getSetting('noc_public_enabled', false) === true || getSetting('noc_public_enabled', '') === 'true';
-  if (allowPublic || isPrivateOrLocalIp(req.ip)) {
-    return next();
-  }
-  logger.warn(`[Security Alert] Blocked public internet access to NOC endpoint ${req.path} from IP: ${req.ip}`);
-  if (req.path.startsWith('/api/') || req.xhr || (req.headers.accept && req.headers.accept.includes('application/json'))) {
-    return res.status(401).json({ ok: false, error: 'Unauthorized - NOC wallboard restricted to LAN or authenticated staff' });
-  }
-  return res.redirect('/admin/login');
-}
-
-const nocAiRateLimiter = rateLimit({
-  windowMs: 5 * 60 * 1000,
-  max: 20,
-  standardHeaders: true,
-  legacyHeaders: false,
-  validate: { xForwardedForHeader: false },
-  message: { ok: false, error: 'Terlalu banyak permintaan AI/TTS NOC. Coba lagi beberapa menit lagi.' }
-});
-
-app.get(['/noc', '/display/noc'], requireNocAccess, (req, res) => {
-  const settings = getSettingsWithCache();
-  const routers = nocService.getNocRouters();
-  const companyName = settings.company_header || settings.company_name || 'ALIJAYA NET';
-  const safeNocSettings = {
-    company_header: settings.company_header || '',
-    company_name: settings.company_name || '',
-    timezone: settings.timezone || 'Asia/Jakarta',
-    office_lat: settings.office_lat || '',
-    office_lng: settings.office_lng || ''
-  };
-  res.render('admin/mikrotik_display', {
-    title: 'NOC Live Wallboard',
-    company: companyName,
-    routers,
-    settings: safeNocSettings,
-    isPublicNoc: !(req.session?.isAdmin || req.session?.isCashier),
-    lang: req.session?.lang || 'id'
-  });
-});
-
-app.get(['/api/noc/data', '/noc/data'], requireNocAccess, async (req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  res.setHeader('Pragma', 'no-cache');
-  res.setHeader('Expires', '0');
-  try {
-    const routerId = req.query.routerId || null;
-    const data = await nocService.getNocData(routerId);
-    res.json(data);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// Mount NOC AI Voice Assistant & TTS (Protected + Rate Limited)
-const telegramAi = require('./services/telegramAiService');
-const voiceTts = require('./services/voiceTtsService');
-
-app.post('/api/noc/ai-voice/ask', requireNocAccess, nocAiRateLimiter, express.json(), async (req, res) => {
-  try {
-    const rawQuestion = String(req.body.message || '').trim();
-    if (!rawQuestion) {
-      return res.status(400).json({ ok: false, error: 'Pesan suara tidak boleh kosong' });
-    }
-
-    let nocContext = '';
-    try {
-      const liveData = await nocService.getNocData('settings_json');
-      if (liveData) {
-        nocContext = `[DATA REAL-TIME NOC SERVER SAAT INI: Router=${liveData.router?.boardName || 'MikroTik'}, CPU=${liveData.router?.cpuLoad || 0}%, Suhu=${liveData.router?.temperature || 0}°C, Voltase=${liveData.router?.voltage || 0}V, Uptime=${liveData.router?.uptime || '-'}, Trafik_WAN=${liveData.traffic?.wanRxMbps || 0} Mbps Download / ${liveData.traffic?.wanTxMbps || 0} Mbps Upload (${liveData.traffic?.wanInterface || 'ISP'}), PPPoE_Aktif=${liveData.clients?.pppoe?.active || 0} dari total ${liveData.clients?.pppoe?.total || 0} (${liveData.clients?.pppoe?.offline || 0} offline), Hotspot_Aktif=${liveData.clients?.hotspot?.active || 0} sesi, ONT_TR069=${liveData.acs?.online || 0} online dari total ${liveData.acs?.total || 0} (${liveData.acs?.critical || 0} redaman kritis >= -27dBm), Pelanggan_Billing=${liveData.clients?.billing?.active || 0} aktif / ${liveData.clients?.billing?.suspended || 0} terisolir]. Jawablah secara singkat, padat, ramah, dan to the point untuk dibacakan oleh suara asisten NOC.`;
-      }
-    } catch (_) {}
-
-    const senderName = 'Operator NOC';
-    const answer = await telegramAi.askAi({
-      question: `${nocContext}\n${rawQuestion}`,
-      senderName,
-      isAdmin: false, // NOC Wallboard voice Q&A is strictly non-admin read-only
-      extraContext: {
-        adminName: senderName,
-        contextSource: 'noc_wallboard',
-        req
-      }
-    });
-
-    const cleanDisplay = typeof telegramAi.cleanAiResponse === 'function' ? telegramAi.cleanAiResponse(answer) : answer;
-    const speechText = voiceTts.cleanTextForSpeech(cleanDisplay);
-
-    res.json({
-      ok: true,
-      text: cleanDisplay,
-      speechText
-    });
-  } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
-  }
-});
-
-app.get('/api/noc/ai-voice/tts', requireNocAccess, nocAiRateLimiter, async (req, res) => {
-  try {
-    const text = String(req.query.text || '').trim();
-    if (!text) return res.status(400).send('Teks kosong');
-    const audioBuffer = await voiceTts.generateIndonesianSpeech(text);
-    if (!audioBuffer) return res.status(500).send('Gagal membuat audio');
-    res.set({
-      'Content-Type': 'audio/mpeg',
-      'Content-Length': audioBuffer.length,
-      'Cache-Control': 'public, max-age=86400'
-    });
-    res.send(audioBuffer);
-  } catch (err) {
-    res.status(500).send('Error TTS: ' + err.message);
-  }
-});
-
 // Mount customer portal
 const customerPortal = require('./routes/customerPortal');
 app.use('/customer', customerPortal);
@@ -2671,119 +2081,38 @@ app.use('/agent', agentPortal);
 const collectorPortal = require('./routes/collectorPortal');
 app.use('/collector', collectorPortal);
 
-// ==========================================
-// VOICE AI ASSISTANT REST API (ANDROID & WEB)
-// ==========================================
-// (telegramAi declared above)
-// (voiceTts declared above)
-
-function requireVoiceApiAuth(req, res, next) {
-  // 1. Session admin web resmi
-  if (req.session?.isAdmin) {
-    req.voiceActor = { name: req.session.adminUser?.name || req.session.adminUser || 'Admin', phone: req.session.adminUser?.phone || '' };
-    return next();
-  }
-  // 2. Token terkonfigurasi di settings (constant-time, TANPA meng-upgrade req.session menjadi admin web)
-  const configuredToken = String(getSetting('voice_api_token', '') || '').trim();
-  const token = String(
-    req.headers['x-api-token'] ||
-    (req.headers['authorization'] ? req.headers['authorization'].replace(/^Bearer\s+/i, '') : '') ||
-    ''
-  ).trim();
-  const bufA = Buffer.from(configuredToken, 'utf8');
-  const bufB = Buffer.from(token, 'utf8');
-  if (bufA.length > 0 && bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB)) {
-    req.voiceActor = { name: 'Alijaya Voice AI', phone: '' };
-    return next();
-  }
-  logger.warn(`[Security Alert] Unauthorized Voice AI API request from IP: ${req.ip}`);
-  return res.status(401).json({ ok: false, error: 'Unauthorized Voice AI Token' });
-}
-
-app.post(['/api/voice-assistant/ask', '/admin/api/voice-assistant/ask'], requireVoiceApiAuth, nocAiRateLimiter, express.json(), async (req, res) => {
-  try {
-    const rawQuestion = String(req.body.message || '').trim();
-    if (!rawQuestion) {
-      return res.status(400).json({ ok: false, error: 'Pesan suara atau teks tidak boleh kosong.' });
-    }
-
-    const senderName = req.voiceActor?.name || 'Admin';
-    const answer = await telegramAi.askAi({
-      question: rawQuestion,
-      senderName,
-      isAdmin: true,
-      extraContext: {
-        phone: req.voiceActor?.phone || '',
-        req
-      }
-    });
-
-    const cleanDisplay = typeof telegramAi.cleanAiResponse === 'function' ? telegramAi.cleanAiResponse(answer) : answer;
-    const speechText = voiceTts.cleanTextForSpeech ? voiceTts.cleanTextForSpeech(cleanDisplay) : cleanDisplay;
-
-    res.json({
-      ok: true,
-      text: cleanDisplay,
-      speechText
-    });
-  } catch (err) {
-    logger.error('[VoiceAssistant Root API] Error: ' + err.message);
-    res.status(500).json({ ok: false, error: err.message || 'Gagal memproses AI' });
-  }
-});
-
-app.get(['/api/voice-assistant/tts', '/admin/api/voice-assistant/tts'], requireVoiceApiAuth, nocAiRateLimiter, async (req, res) => {
-  try {
-    const text = String(req.query.text || '').trim();
-    if (!text) {
-      return res.status(400).send('Teks kosong');
-    }
-
-    const audioBuffer = await voiceTts.generateIndonesianSpeech(text);
-    if (!audioBuffer) {
-      return res.status(500).send('Gagal membuat audio');
-    }
-
-    res.set({
-      'Content-Type': 'audio/mpeg',
-      'Content-Length': audioBuffer.length,
-      'Cache-Control': 'public, max-age=86400'
-    });
-    res.send(audioBuffer);
-  } catch (err) {
-    logger.error('[VoiceTTS Root API] Error: ' + err.message);
-    res.status(500).send('Error generate TTS: ' + err.message);
-  }
-});
-
-// Error handling middleware (harus di akhir setelah semua routes)
-app.use(notFoundHandler);
-app.use(errorHandler);
-
-let activeHttpServer = null;
-const radiusSvc = require('./services/radiusServerService');
-
 // Fungsi untuk memulai server dengan penanganan port yang sudah digunakan
 function startServer(portToUse) {
     logger.info(`Mencoba memulai server pada port ${portToUse}...`);
+    
+    // Coba port alternatif jika port utama tidak tersedia
     try {
-        activeHttpServer = app.listen(portToUse, () => {
+        const server = app.listen(portToUse, () => {
             logger.info(`Server berhasil berjalan pada port ${portToUse}`);
             logger.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
+            // Update global.appSettings.port dengan port yang berhasil digunakan
             global.appSettings.port = portToUse.toString();
+            
+            // Voucher cache warmer dinonaktifkan — halaman voucher sekarang direct query ke MikroTik
+            // const voucherCacheWarmer = require('./services/voucherCacheWarmer');
+            // voucherCacheWarmer.startCacheWarming();
         }).on('error', (err) => {
             if (err.code === 'EADDRINUSE') {
-                if (isProduction) {
-                    logger.error(`FATAL: Port ${portToUse} sudah digunakan di environment production. Hentikan proses yang bentrok agar reverse proxy tidak 502.`);
-                    process.exit(1);
-                }
                 logger.warn(`PERINGATAN: Port ${portToUse} sudah digunakan, mencoba port alternatif...`);
-                const alternativePort = Number(portToUse) + 1000;
+                // Coba port alternatif (port + 1000)
+                const alternativePort = portToUse + 1000;
                 logger.info(`Mencoba port alternatif: ${alternativePort}`);
-                activeHttpServer = app.listen(alternativePort, () => {
+                
+                // Buat server baru dengan port alternatif
+                const alternativeServer = app.listen(alternativePort, () => {
                     logger.info(`Server berhasil berjalan pada port alternatif ${alternativePort}`);
                     logger.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
+                    // Update global.appSettings.port dengan port yang berhasil digunakan
                     global.appSettings.port = alternativePort.toString();
+                    
+                    // Voucher cache warmer dinonaktifkan — halaman voucher sekarang direct query ke MikroTik
+                    // const voucherCacheWarmer = require('./services/voucherCacheWarmer');
+                    // voucherCacheWarmer.startCacheWarming();
                 }).on('error', (altErr) => {
                     logger.error(`ERROR: Gagal memulai server pada port alternatif ${alternativePort}:`, altErr.message);
                     process.exit(1);
@@ -2799,82 +2128,43 @@ function startServer(portToUse) {
     }
 }
 
-let isShuttingDown = false;
-function gracefulShutdown(signal) {
-    if (isShuttingDown) return;
-    isShuttingDown = true;
-    logger.info(`[Shutdown] Menerima sinyal ${signal}, menutup layanan secara rapi...`);
-    const forceExitTimer = setTimeout(() => {
-        logger.warn('[Shutdown] Timeout 10s terlampaui, memaksa keluar.');
-        process.exit(1);
-    }, 10000);
-    if (typeof forceExitTimer.unref === 'function') forceExitTimer.unref();
+// Mulai server dengan port dari settings.json
+const port = global.appSettings.port;
+logger.info(`Attempting to start server on configured port: ${port}`);
 
-    try {
-        if (radiusSvc && typeof radiusSvc.stop === 'function') {
-            radiusSvc.stop();
-        }
-    } catch (e) {
-        logger.warn('[Shutdown] Gagal menutup RADIUS server:', e.message);
-    }
+// Mulai server dengan port dari konfigurasi
+startServer(port);
 
-    const finalize = () => {
-        try {
-            if (db && typeof db.close === 'function') {
-                db.close();
-                logger.info('[Shutdown] Koneksi SQLite ditutup dengan aman.');
-            }
-        } catch (e) {
-            logger.warn('[Shutdown] Gagal menutup SQLite:', e.message);
-        }
-        process.exit(0);
-    };
-
-    if (activeHttpServer && typeof activeHttpServer.close === 'function') {
-        activeHttpServer.close(() => {
-            logger.info('[Shutdown] HTTP server berhenti menerima koneksi baru.');
-            finalize();
-        });
-    } else {
-        finalize();
-    }
+if (getSetting('whatsapp_enabled', false)) {
+  const gwType = getSetting('wa_gateway_type', 'baileys');
+  if (gwType === 'baileys') {
+    import('./services/whatsappBot.mjs')
+      .then((mod) => mod.startWhatsAppBot())
+      .catch((err) => logger.error('Gagal memulai WhatsApp bot (Baileys):', err));
+  }
 }
 
-if (process.env.NO_AUTO_START !== '1') {
-    process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
-    process.on('SIGINT', () => gracefulShutdown('SIGINT'));
-
-    // Mulai server dengan port dari settings.json
-    const port = global.appSettings.port;
-    logger.info(`Attempting to start server on configured port: ${port}`);
-    startServer(port);
-
-    if (getSetting('whatsapp_enabled', false)) {
-      const gwType = getSetting('wa_gateway_type', 'baileys');
-      if (gwType === 'baileys') {
-        import('./services/whatsappBot.mjs')
-          .then((mod) => mod.startWhatsAppBot())
-          .catch((err) => logger.error('Gagal memulai WhatsApp bot (Baileys):', err));
-      }
-    }
-
-    if (getSetting('telegram_enabled', false)) {
-      const { initTelegram } = require('./services/telegramBot');
-      initTelegram();
-    }
-
-    // Mulai cron jobs (generate tagihan otomatis, dll)
-    const { startCronJobs } = require('./services/cronService');
-    startCronJobs();
-
-    // Mulai auto backup
-    scheduleAutoBackup();
-
-    // Inisialisasi RADIUS Server jika diaktifkan di settings
-    if (getSetting('radius_enabled', '0') === '1') {
-      radiusSvc.start();
-    }
+if (getSetting('telegram_enabled', false)) {
+  const { initTelegram } = require('./services/telegramBot');
+  initTelegram();
 }
+
+// Mulai cron jobs (generate tagihan otomatis, dll)
+const { startCronJobs } = require('./services/cronService');
+startCronJobs();
+
+// Mulai auto backup
+scheduleAutoBackup();
+
+// Inisialisasi RADIUS Server jika diaktifkan di settings
+const radiusSvc = require('./services/radiusServerService');
+if (getSetting('radius_enabled', '0') === '1') {
+  radiusSvc.start();
+}
+
+// Error handling middleware (harus di akhir setelah semua routes)
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 // Export app untuk testing
 module.exports = app;

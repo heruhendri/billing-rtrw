@@ -174,7 +174,7 @@
         </div>
       </div>
       <div class="sc" style="border-left:3px solid #22c55e">
-        <div class="sc-label"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.15em;flex-shrink:0;" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v8"/><path d="M15 9.5c-.5-1-1.5-1.5-3-1.5s-3 .7-3 2 1.2 1.7 3 2 3 .8 3 2-1.5 2-3 2-2.5-.5-3-1.5"/></svg> Kasir</div>
+        <div class="sc-label">💰 Kasir</div>
         <div class="sc-val"><%= cashierStats.total || 0 %></div>
         <div class="sc-sub">
           <span style="color:#22c55e"><%= cashierStats.checked_in || 0 %> aktif</span> • 
@@ -294,14 +294,14 @@
               <td>
                 <%= formatTimeLocal(att.check_in_time) %>
                 <% if (att.check_in_note) { %>
-                  <div class="time-info"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.15em;flex-shrink:0;" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> <%= att.check_in_note %></div>
+                  <div class="time-info">💬 <%= att.check_in_note %></div>
                 <% } %>
               </td>
               <td>
                 <% if (att.check_out_time) { %>
                   <%= formatTimeLocal(att.check_out_time) %>
                   <% if (att.check_out_note) { %>
-                    <div class="time-info"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.15em;flex-shrink:0;" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> <%= att.check_out_note %></div>
+                    <div class="time-info">💬 <%= att.check_out_note %></div>
                   <% } %>
                 <% } else { %>
                   <span class="text-muted">-</span>

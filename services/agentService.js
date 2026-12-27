@@ -173,27 +173,15 @@ function listDigiflazzBrands(category = '') {
     .map(r => r.brand);
 }
 
-const { hashPassword, verifyPassword, stripPasswordField } = require('../utils/passwordUtil');
-
 function authenticate(username, password) {
-  const agent = db
-    .prepare('SELECT * FROM agents WHERE username = ? AND is_active = 1')
-    .get(String(username || '').trim());
-  if (!agent) return null;
-  const check = verifyPassword(password, agent.password);
-  if (!check.valid) return null;
-  if (check.needsRehash) {
-    try {
-      db.prepare('UPDATE agents SET password = ? WHERE id = ?').run(hashPassword(password), agent.id);
-    } catch (_) {}
-  }
-  return stripPasswordField(agent);
+  return db
+    .prepare('SELECT * FROM agents WHERE username = ? AND password = ? AND is_active = 1')
+    .get(username, password);
 }
 
 function getAllAgents() {
   return db.prepare(`
-    SELECT a.id, a.username, a.name, a.phone, a.balance, a.billing_fee, a.is_active, a.router_id, a.created_at,
-           r.name AS router_name
+    SELECT a.*, r.name AS router_name
     FROM agents a
     LEFT JOIN routers r ON r.id = a.router_id
     ORDER BY a.created_at DESC
@@ -240,7 +228,7 @@ function createAgent(data) {
     )
     .run(
       String(data.username || '').trim(),
-      hashPassword(String(data.password || '')),
+      String(data.password || ''),
       String(data.name || '').trim(),
       String(data.phone || '').trim(),
       Math.max(0, Number(data.balance || 0) || 0),
@@ -257,10 +245,9 @@ function updateAgent(id, data) {
     ? (data.router_id !== null && String(data.router_id).trim() !== '' ? Number(data.router_id) : null)
     : existing.router_id;
 
-  const newPass = String(data.password || '').trim();
   const next = {
     username: String(data.username ?? existing.username).trim(),
-    password: newPass ? hashPassword(newPass) : existing.password,
+    password: String(data.password ?? existing.password),
     name: String(data.name ?? existing.name).trim(),
     phone: String(data.phone ?? existing.phone).trim(),
     billing_fee: Math.max(0, Number(data.billing_fee ?? existing.billing_fee) || 0),

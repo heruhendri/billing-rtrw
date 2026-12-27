@@ -26,32 +26,9 @@ function getSettings() {
     const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8')) || {};
     
     // Secure fallback for session_secret
-    const insecureSecrets = new Set([
-      '',
-      'change-this-to-random-secret-key',
-      'rahasia-portal-pelanggan-default-ganti-ini',
-      'rahasia-api-pelanggan-alijaya-default',
-      'your-session-secret',
-      'secret',
-      'session-secret'
-    ]);
-    if (!settings.session_secret || insecureSecrets.has(String(settings.session_secret).trim())) {
+    const defaultSecret = 'rahasia-portal-pelanggan-default-ganti-ini';
+    if (!settings.session_secret || settings.session_secret === defaultSecret) {
       settings.session_secret = getSecureSessionSecretFallback();
-    }
-
-    // Sanitasi QRIS Payload secara real-time (Hanya blokir akun penyerang spesifik Boku Labs / Tipzy)
-    const isAlijaya = String(settings.company_header || settings.company_name || 'ALIJAYA NET').toUpperCase().includes('ALIJAYA');
-    const alijayaQrisPayload = '00020101021126570011ID.DANA.WWW011893600915346519740402094651974040303UMI51440014ID.CO.QRIS.WWW0215ID10232708012520303UMI5204549953033605802ID5907ALIJAYA6014Kab. Indramayu6105452576304E962';
-    const rawQris = String(settings.qris_static_payload || '');
-    const isAttackerQris = rawQris.includes('Boku Labs') || rawQris.includes('ID1026517082354') || rawQris.includes('G563443239') || rawQris.toLowerCase().includes('tipzy');
-    if (isAttackerQris) {
-      const safeFallback = isAlijaya ? alijayaQrisPayload : '';
-      settings.qris_static_payload = safeFallback;
-      try {
-        const diskSettings = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
-        diskSettings.qris_static_payload = safeFallback;
-        fs.writeFileSync(settingsPath, JSON.stringify(diskSettings, null, 2), 'utf-8');
-      } catch (_) {}
     }
 
     const fallbackTz = 'Asia/Jakarta';
@@ -301,7 +278,7 @@ function ensureDefaultSettings() {
     const defaultSettings = {
       // RADIUS Server settings (ditambahkan untuk update dari GitHub)
       radius_enabled: '0',
-      radius_secret: 'rad_' + require('crypto').randomBytes(10).toString('hex'),
+      radius_secret: 'secret123',
       radius_auth_port: '1812',
       radius_acct_port: '1813',
       radius_isolir_action: 'pool',
@@ -316,30 +293,7 @@ function ensureDefaultSettings() {
       radius_ip_pool_start: '10.10.10.2',
       radius_ip_pool_end: '10.10.10.254',
       radius_framed_pool: 'pool-pppoe',
-      radius_send_group: '0',
-      telegram_group_ai_enabled: true,
-      telegram_welcome_enabled: true,
-      telegram_notify_outage_enabled: true,
-      telegram_notify_bruteforce_enabled: true,
-      morning_briefing_enabled: true,
-      security_auto_block_enabled: true,
-      security_admin_threshold: 5,
-      security_hotspot_threshold: 5,
-      ai_provider: 'gemini',
-      gemini_api_key: '',
-      openai_api_key: '',
-      openai_model: 'gpt-4o-mini',
-      deepseek_api_key: '',
-      deepseek_model: 'deepseek-chat',
-      groq_api_key: '',
-      groq_model: 'llama-3.3-70b-versatile',
-      openrouter_api_key: '',
-      openrouter_model: 'meta-llama/llama-3.3-70b-instruct',
-      custom_ai_api_key: '',
-      custom_ai_base_url: '',
-      custom_ai_model: '',
-      telegram_welcome_msg: '',
-      whatsapp_ai_enabled: true
+      radius_send_group: '0'
     };
     
     // Cek dan tambahkan setting yang belum ada
@@ -349,42 +303,6 @@ function ensureDefaultSettings() {
         needsSave = true;
         logger.info(`[settings] Added missing setting: ${key} = ${defaultValue}`);
       }
-    }
-
-    // Security Hardening: Otomatis buat webhook_secret acak jika masih kosong atau default bocor
-    if (!currentSettings.webhook_secret || currentSettings.webhook_secret === 'billing-rtrw-secret-key') {
-      const crypto = require('crypto');
-      currentSettings.webhook_secret = crypto.randomBytes(16).toString('hex');
-      needsSave = true;
-      logger.info('[settings] Auto-generated secure random webhook_secret for security hardening');
-    }
-
-    // Security Hardening: Otomatis buat session_secret acak (64-char hex) jika default/bocor/lemah
-    const insecureSessionSecrets = new Set([
-      '',
-      'change-this-to-random-secret-key',
-      'rahasia-portal-pelanggan-default-ganti-ini',
-      'rahasia-api-pelanggan-alijaya-default',
-      'your-session-secret',
-      'secret',
-      'session-secret'
-    ]);
-    if (!currentSettings.session_secret || insecureSessionSecrets.has(String(currentSettings.session_secret).trim())) {
-      const crypto = require('crypto');
-      currentSettings.session_secret = crypto.randomBytes(32).toString('hex');
-      needsSave = true;
-      logger.info('[settings] Auto-generated secure random 64-char hex session_secret for security hardening');
-    }
-
-    // Security Hardening: Deteksi dan bersihkan QRIS palsu penyerang (Boku Labs / Tipzy / ID1026517082354)
-    const isCompanyAlijaya = String(currentSettings.company_header || currentSettings.company_name || 'ALIJAYA NET').toUpperCase().includes('ALIJAYA');
-    const alijayaQris = '00020101021126570011ID.DANA.WWW011893600915346519740402094651974040303UMI51440014ID.CO.QRIS.WWW0215ID10232708012520303UMI5204549953033605802ID5907ALIJAYA6014Kab. Indramayu6105452576304E962';
-    const rawPayload = String(currentSettings.qris_static_payload || '');
-    const isMaliciousAttackerQris = rawPayload.includes('Boku Labs') || rawPayload.includes('ID1026517082354') || rawPayload.includes('G563443239') || rawPayload.toLowerCase().includes('tipzy');
-    if (isMaliciousAttackerQris) {
-      currentSettings.qris_static_payload = isCompanyAlijaya ? alijayaQris : '';
-      needsSave = true;
-      logger.warn('[Security] Terdeteksi QRIS palsu penyerang (Boku Labs / Tipzy)! Otomatis dibersihkan demi keamanan.');
     }
     
     // Simpan jika ada perubahan

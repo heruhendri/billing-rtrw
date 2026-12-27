@@ -128,8 +128,7 @@ function findCustomerProfileByLoginId(loginId) {
 
 function buildCustomerDeviceTokens(loginId, profile) {
   const tokenCandidates = [];
-  // Prioritaskan PPPoE username dan GenieACS tag di awal karena merupakan ID perangkat utama di GenieACS
-  for (const value of [profile?.pppoe_username, profile?.genieacs_tag, profile?.mac_address, loginId, profile?.phone]) {
+  for (const value of [loginId, profile?.phone, profile?.pppoe_username, profile?.genieacs_tag]) {
     const token = String(value ?? '').replace(/[\r\n\t]+/g, '').trim();
     if (token && !tokenCandidates.includes(token)) tokenCandidates.push(token);
   }
@@ -934,7 +933,7 @@ router.get('/voucher', async (req, res) => {
   const getVoucherPaymentChannels = async () => {
     // Cek apakah ada gateway yang aktif
     const gateway = resolveVoucherGateway();
-    if (!gateway || gateway === 'qris_static') {
+    if (!gateway) {
       return [];
     }
     
@@ -961,14 +960,20 @@ router.get('/voucher', async (req, res) => {
         logger.warn('[Voucher] Tripay channels fetch failed or timeout: ' + e.message);
         channels = [];
       }
-    } else if (gateway === 'midtrans') {
-      channels = [{ code: 'SNAP', name: 'Semua Metode (Snap)', group: 'E-Wallet', active: true }];
-    } else if (gateway === 'xendit') {
-      channels = [{ code: 'XENDIT', name: 'Semua Metode', group: 'E-Wallet', active: true }];
-    } else if (gateway === 'duitku') {
-      channels = [{ code: 'DUITKU', name: 'Semua Metode', group: 'E-Wallet', active: true }];
     } else {
-      channels = [];
+      // Gateway lain tidak perlu query API, langsung return hardcoded
+      const base = [
+        { code: 'QRIS', name: 'QRIS', group: 'QRIS', active: true },
+        { code: 'BCAVA', name: 'BCA Virtual Account', group: 'Virtual Account', active: true },
+        { code: 'BNIVA', name: 'BNI Virtual Account', group: 'Virtual Account', active: true },
+        { code: 'BRIVA', name: 'BRI Virtual Account', group: 'Virtual Account', active: true },
+        { code: 'PERMATAVA', name: 'Permata Virtual Account', group: 'Virtual Account', active: true },
+        { code: 'MANDIRIVA', name: 'Mandiri Virtual Account', group: 'Virtual Account', active: true }
+      ];
+      if (gateway === 'midtrans') channels = [{ code: 'SNAP', name: 'Semua Metode (Snap)', group: 'E-Wallet', active: true }, ...base];
+      else if (gateway === 'xendit') channels = [{ code: 'XENDIT', name: 'Semua Metode', group: 'E-Wallet', active: true }, ...base];
+      else if (gateway === 'duitku') channels = [{ code: 'DUITKU', name: 'Semua Metode', group: 'E-Wallet', active: true }, ...base];
+      else channels = base;
     }
     
     // Simpan ke cache (jika enabled)
@@ -1008,11 +1013,8 @@ router.get('/voucher', async (req, res) => {
     }
   }
 
-  const gateway = resolveVoucherGateway();
-
   res.render('public_voucher', {
     settings,
-    gateway,
     profiles,
     paymentChannels,
     order,
@@ -1300,13 +1302,13 @@ router.post('/public/voucher/create-payment', async (req, res) => {
         method = 'QRIS';
       }
     } else if (gateway === 'midtrans') {
-      const allowed = new Set(['SNAP', 'QRIS']);
+      const allowed = new Set(['SNAP', 'QRIS', 'BCAVA', 'BNIVA', 'BRIVA', 'PERMATAVA', 'MANDIRIVA']);
       if (!allowed.has(method)) method = 'SNAP';
     } else if (gateway === 'xendit') {
-      const allowed = new Set(['XENDIT', 'QRIS']);
+      const allowed = new Set(['XENDIT', 'QRIS', 'BCAVA', 'BNIVA', 'BRIVA', 'PERMATAVA', 'MANDIRIVA']);
       if (!allowed.has(method)) method = 'XENDIT';
     } else if (gateway === 'duitku') {
-      const allowed = new Set(['DUITKU', 'QRIS']);
+      const allowed = new Set(['DUITKU', 'QRIS', 'BCAVA', 'BNIVA', 'BRIVA', 'PERMATAVA', 'MANDIRIVA']);
       if (!allowed.has(method)) method = 'DUITKU';
     }
 
@@ -1492,18 +1494,18 @@ router.post('/login', loginRateLimiter, async (req, res) => {
     customerPhone = customer.phone || phone;
     pppoeUsername = customer.pppoe_username || null;
     
-    // Prioritas: PPPoE username > genieacs_tag > mac_address > phone
+    // Prioritas: PPPoE username > genieacs_tag > phone
     const searchTokens = [
       customer.pppoe_username,
       customer.genieacs_tag,
-      customer.mac_address,
       customer.phone
     ].filter(Boolean);
 
-    // Cari secara paralel dengan timeout 4.0s agar tidak menggantung jika GenieACS offline/lambat
+    // Cari secara paralel dengan timeout 2.0s agar tidak menggantung jika GenieACS offline/lambat
     const acsSearchPromise = (async () => {
       const results = await Promise.allSettled(searchTokens.map(async (token) => {
-        let d = await customerDevice.resolveDeviceToken(token);
+        let d = await customerDevice.findDeviceByPppoe(token); // Prioritas PPPoE
+        if (!d) d = await customerDevice.findDeviceByTag(token);
         if (!d) {
           const variants = await customerDevice.findDeviceWithTagVariants(token);
           if (variants) d = variants.device;
@@ -1515,7 +1517,7 @@ router.post('/login', loginRateLimiter, async (req, res) => {
 
     device = await Promise.race([
       acsSearchPromise,
-      new Promise(resolve => setTimeout(() => resolve(null), 4000))
+      new Promise(resolve => setTimeout(() => resolve(null), 2000))
     ]);
 
     if (device) {
@@ -1565,7 +1567,7 @@ router.post('/login', loginRateLimiter, async (req, res) => {
 
   // --- OTP LOGIC ---
   if (settings.login_otp_enabled) {
-    const otp = crypto.randomInt(100000, 1000000).toString();
+    const otp = Math.floor(1000 + Math.random() * 9000).toString();
     const expiry = Date.now() + 5 * 60 * 1000; // 5 menit
     
     // Simpan ke session sementara
@@ -1605,36 +1607,14 @@ router.post('/login', loginRateLimiter, async (req, res) => {
     return res.redirect('/customer/login-otp');
   }
 
-  // --- DIRECT LOGIN (Wajib verifikasi password layanan PPPoE/Hotspot jika OTP nonaktif) ---
-  const { verifyPassword } = require('../utils/passwordUtil');
-  const submittedPass = String(req.body.password || '').trim();
-  const storedPortalPin = String(customer?.portal_pin || '').trim();
-  const passOk = Boolean(
-    submittedPass &&
-    (storedPortalPin ? verifyPassword(submittedPass, storedPortalPin).valid : submittedPass === '123456')
-  );
-  if (!passOk) {
-    logger.warn(`[Login] Gagal verifikasi password pelanggan (customerId=${customer?.id || '-'}, ip=${req.ip})`);
-    const packages = customerSvc.getAllPackages().filter(p => p.is_active !== 0);
-    return res.status(401).render('login', {
-      error: 'PIN/Password login salah. Jika belum pernah diubah, gunakan default: 123456.',
-      settings,
-      packages
-    });
-  }
-
+  // --- DIRECT LOGIN ---
   logger.info('[Login] Login direct berhasil.');
-  return req.session.regenerate((regenErr) => {
-    if (regenErr) logger.warn('[Login] session.regenerate error: ' + regenErr.message);
-    req.session.phone = customerPhone; // Nomor telepon untuk findCustomerByAny()
-    req.session.pppoe_username = pppoeUsername; // PPPoE username untuk GenieACS & MikroTik
-    return req.session.save(() => {
-      if (customer && customer.status === 'suspended') {
-        return res.redirect('/isolated');
-      }
-      return res.redirect('/customer/dashboard');
-    });
-  });
+  req.session.phone = customerPhone; // Nomor telepon untuk findCustomerByAny()
+  req.session.pppoe_username = pppoeUsername; // PPPoE username untuk GenieACS & MikroTik
+  if (customer && customer.status === 'suspended') {
+    return res.redirect('/isolated');
+  }
+  return res.redirect('/customer/dashboard');
 });
 
 router.get('/login-otp', (req, res) => {
@@ -1707,9 +1687,6 @@ router.get('/dashboard', async (req, res) => {
     (req.session.pppoe_username ? findCustomerProfileByLoginId(req.session.pppoe_username) : null);
 
   const uniqueCandidates = Array.from(new Set([
-    profile?.pppoe_username,
-    profile?.genieacs_tag,
-    profile?.mac_address,
     req.session.pppoe_username,
     ...(buildCustomerDeviceTokens(loginId, profile))
   ].map(v => String(v || '').trim()).filter(Boolean)));
@@ -1719,7 +1696,7 @@ router.get('/dashboard', async (req, res) => {
     try {
       deviceData = await Promise.race([
         getCustomerDeviceData(token),
-        new Promise(resolve => setTimeout(() => resolve(null), 5000))
+        new Promise(resolve => setTimeout(() => resolve(null), 2500))
       ]);
     } catch (e) {
       deviceData = null;
@@ -1814,13 +1791,7 @@ router.get('/api/promo-slides', (req, res) => {
       ORDER BY sort_order ASC, id ASC
     `).all(today, today);
     
-    const validSlides = (slides || []).filter(s => {
-      const rel = String(s.image_path || '').replace(/^\/+/, '');
-      if (!rel) return false;
-      const abs = path.resolve(__dirname, '..', 'public', rel);
-      return fs.existsSync(abs);
-    });
-    res.json(validSlides);
+    res.json(slides || []);
   } catch (e) {
     res.json([]);
   }
@@ -1996,29 +1967,16 @@ router.post('/change-ssid', async (req, res) => {
   if (!loginId) return res.redirect('/customer/login');
   const { ssid } = req.body;
   const profile = findCustomerProfileByLoginId(loginId);
-  const tokenCandidates = Array.from(new Set([
-    profile?.pppoe_username,
-    profile?.genieacs_tag,
-    profile?.mac_address,
-    req.session?.pppoe_username,
-    ...buildCustomerDeviceTokens(loginId, profile)
-  ].map(v => String(v || '').trim()).filter(Boolean)));
-
+  const tokenCandidates = buildCustomerDeviceTokens(loginId, profile);
   let ok = false;
   for (const token of tokenCandidates) {
     ok = await updateSSID(token, ssid);
     if (ok) break;
   }
   
-  if (ok && profile) {
-    try {
-      db.prepare('UPDATE customers SET wifi_ssid = ? WHERE id = ?').run(String(ssid).trim(), profile.id);
-    } catch (e) {}
-  }
-
   req.session._msg = ok 
     ? { type: 'success', text: 'Nama WiFi (SSID) berhasil diubah.' }
-    : { type: 'danger', text: 'Gagal mengubah SSID. Pastikan perangkat modem aktif.' };
+    : { type: 'danger', text: 'Gagal mengubah SSID.' };
 
   // Kirim notifikasi WhatsApp ke pelanggan
   if (ok) {
@@ -2057,14 +2015,7 @@ router.post('/change-password', async (req, res) => {
   }
 
   const profile = findCustomerProfileByLoginId(loginId);
-  const tokenCandidates = Array.from(new Set([
-    profile?.pppoe_username,
-    profile?.genieacs_tag,
-    profile?.mac_address,
-    req.session?.pppoe_username,
-    ...buildCustomerDeviceTokens(loginId, profile)
-  ].map(v => String(v || '').trim()).filter(Boolean)));
-
+  const tokenCandidates = buildCustomerDeviceTokens(loginId, profile);
   let ok = false;
   for (const token of tokenCandidates) {
     ok = await updatePassword(token, password);
@@ -3058,38 +3009,16 @@ router.post('/payment/callback', express.json({
   let targetIdCandidate = null;
   let status = null;
   let gateway = null;
-  let callbackAmount = null;
-  let gatewayMatched = false;
-
-  const isFlagOn = (v) => v === true || v === 'true' || v === 1 || v === '1';
-  const safeTokenEq = (a, b) => {
-    const ba = Buffer.from(String(a || '').trim(), 'utf8');
-    const bb = Buffer.from(String(b || '').trim(), 'utf8');
-    return ba.length > 0 && ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
-  };
-  const isAmountAcceptable = (paidAmt, expectedAmt) => {
-    const exp = Number(expectedAmt || 0);
-    if (!Number.isFinite(exp) || exp <= 0) return true;
-    if (paidAmt === null || paidAmt === undefined || !Number.isFinite(Number(paidAmt))) return false;
-    return Number(paidAmt) + 1 >= exp;
-  };
 
   // --- DETEKSI TRIPAY ---
   if (tripaySignature) {
-    gatewayMatched = true;
-    const tripayKey = String(settings.tripay_private_key || '').trim();
-    if (!isFlagOn(settings.tripay_enabled) || !tripayKey) {
-      logger.warn('[Webhook] Callback Tripay ditolak: gateway nonaktif atau private key belum diatur');
-      return res.status(401).json({ success: false, message: 'Tripay gateway not configured' });
-    }
-    if (paymentSvc.verifyTripayWebhook(jsonBody, tripaySignature, tripayKey)) {
-      const { merchant_ref, status: tpStatus, total_amount, amount_received } = req.body;
+    if (paymentSvc.verifyTripayWebhook(jsonBody, tripaySignature, settings.tripay_private_key)) {
+      const { merchant_ref, status: tpStatus } = req.body;
       const parts = String(merchant_ref || '').split('-');
       gatewayOrderId = String(merchant_ref || '') || null;
       orderPrefix = (parts[0] || '').toUpperCase();
       targetIdCandidate = parts[1] || null;
       status = tpStatus === 'PAID' ? 'paid' : tpStatus;
-      callbackAmount = Number(total_amount ?? amount_received);
       gateway = 'Tripay';
     } else {
       logger.error('[Webhook] Signature Tripay tidak valid');
@@ -3098,21 +3027,14 @@ router.post('/payment/callback', express.json({
   } 
   // --- DETEKSI MIDTRANS ---
   else if (req.body.transaction_status && req.body.order_id) {
-    gatewayMatched = true;
-    const serverKey = String(settings.midtrans_server_key || '').trim();
-    if (!isFlagOn(settings.midtrans_enabled) || !serverKey) {
-      logger.warn('[Webhook] Callback Midtrans ditolak: gateway nonaktif atau server key belum diatur');
-      return res.status(401).json({ success: false, message: 'Midtrans gateway not configured' });
-    }
+    const serverKey = settings.midtrans_server_key;
     if (paymentSvc.verifyMidtransWebhook(req.body, serverKey)) {
-      const { order_id, transaction_status, fraud_status, gross_amount } = req.body;
+      const { order_id, transaction_status } = req.body;
       const parts = String(order_id || '').split('-');
       gatewayOrderId = String(order_id || '') || null;
       orderPrefix = (parts[0] || '').toUpperCase();
       targetIdCandidate = parts[1] || null;
-      const isCaptureOk = transaction_status === 'capture' && (!fraud_status || String(fraud_status).toLowerCase() === 'accept');
-      status = (transaction_status === 'settlement' || isCaptureOk) ? 'paid' : transaction_status;
-      callbackAmount = Number(gross_amount);
+      status = (transaction_status === 'settlement' || transaction_status === 'capture') ? 'paid' : transaction_status;
       gateway = 'Midtrans';
     } else {
       logger.error('[Webhook] Signature Midtrans tidak valid');
@@ -3121,27 +3043,25 @@ router.post('/payment/callback', express.json({
   }
   // --- DETEKSI XENDIT ---
   else if (req.body.external_id && req.body.status && !tripaySignature) {
-    gatewayMatched = true;
     const xenditToken = req.headers['x-callback-token'];
     const configuredToken = String(settings.xendit_callback_token || '').trim();
     const xenditConfigured = Boolean(
-      isFlagOn(settings.xendit_enabled) &&
+      settings.xendit_enabled &&
       String(settings.xendit_api_key || '').trim()
     );
 
-    if (!xenditConfigured || !configuredToken) {
-      logger.error('[Webhook] Callback Xendit ditolak: gateway nonaktif atau callback token belum diatur');
+    if (xenditConfigured && !configuredToken) {
+      logger.error('[Webhook] Callback Token Xendit belum diatur');
       return res.status(401).json({ success: false, message: 'Xendit callback token not configured' });
     }
 
-    if (safeTokenEq(xenditToken, configuredToken)) {
-      const { external_id, status: xStatus, paid_amount, amount } = req.body;
+    if (configuredToken && xenditToken === configuredToken) {
+      const { external_id, status: xStatus } = req.body;
       const parts = String(external_id || '').split('-');
       gatewayOrderId = String(external_id || '') || null;
       orderPrefix = (parts[0] || '').toUpperCase();
       targetIdCandidate = parts[1] || null;
       status = xStatus === 'PAID' ? 'paid' : xStatus;
-      callbackAmount = Number(paid_amount ?? amount);
       gateway = 'Xendit';
     } else {
       logger.error('[Webhook] Callback Token Xendit tidak valid');
@@ -3150,20 +3070,13 @@ router.post('/payment/callback', express.json({
   }
   // --- DETEKSI DUITKU ---
   else if (req.body.merchantCode && req.body.merchantOrderId && req.body.resultCode) {
-    gatewayMatched = true;
-    const duitkuKey = String(settings.duitku_api_key || '').trim();
-    if (!isFlagOn(settings.duitku_enabled) || !duitkuKey) {
-      logger.warn('[Webhook] Callback Duitku ditolak: gateway nonaktif atau API key belum diatur');
-      return res.status(401).json({ success: false, message: 'Duitku gateway not configured' });
-    }
-    if (paymentSvc.verifyDuitkuWebhook(req.body, duitkuKey)) {
-      const { merchantOrderId, resultCode, amount } = req.body;
+    if (paymentSvc.verifyDuitkuWebhook(req.body, settings.duitku_api_key)) {
+      const { merchantOrderId, resultCode } = req.body;
       const parts = String(merchantOrderId || '').split('-');
       gatewayOrderId = String(merchantOrderId || '') || null;
       orderPrefix = (parts[0] || '').toUpperCase();
       targetIdCandidate = parts[1] || null;
       status = resultCode === '00' ? 'paid' : resultCode;
-      callbackAmount = Number(amount);
       gateway = 'Duitku';
     } else {
       logger.error('[Webhook] Signature Duitku tidak valid');
@@ -3171,33 +3084,22 @@ router.post('/payment/callback', express.json({
     }
   }
 
-  if (!gatewayMatched) {
-    logger.warn(`[Webhook] Unrecognized payment callback payload from IP: ${req.ip}`);
-    return res.status(400).json({ success: false, message: 'Unrecognized payment gateway callback' });
-  }
-
   if (gatewayOrderId && status === 'paid') {
     // --- 1. Cek Request Top-Up Saldo Pelanggan (Prefix TOPUP) ---
     if (orderPrefix === 'TOPUP' || gatewayOrderId.startsWith('TOPUP')) {
       const topupReq = db.prepare('SELECT * FROM customer_topup_requests WHERE payment_order_id = ? OR id = ?').get(gatewayOrderId, gatewayOrderId.replace('TOPUP', '').replace(/^-/, ''));
       if (topupReq && String(topupReq.status) === 'pending') {
-        if (!isAmountAcceptable(callbackAmount, topupReq.amount)) {
-          logger.error(`[Webhook] Nominal Top-Up tidak cocok untuk Request ID ${topupReq.id}: diterima=${callbackAmount}, seharusnya=${topupReq.amount}`);
-          return res.status(400).json({ success: false, message: 'Amount mismatch' });
-        }
         const reqId = Number(topupReq.id);
         logger.info(`[Webhook] Pembayaran Top-Up Pelanggan diterima via ${gateway} untuk Request ID: ${reqId}`);
         
-        const credited = db.transaction(() => {
-          const upd = db.prepare(`UPDATE customer_topup_requests SET status='paid', paid_at=(NOW_LOCAL()), updated_at=(NOW_LOCAL()) WHERE id=? AND status='pending'`).run(reqId);
-          if (upd.changes !== 1) return false;
+        db.transaction(() => {
+          db.prepare(`UPDATE customer_topup_requests SET status='paid', paid_at=(NOW_LOCAL()), updated_at=(NOW_LOCAL()) WHERE id=?`).run(reqId);
           db.prepare(`UPDATE customers SET balance = balance + ? WHERE id=?`).run(topupReq.amount, topupReq.customer_id);
-          return true;
         })();
 
-        // Kirim notifikasi WA ke pelanggan hanya jika benar-benar baru di-credit
-        const customer = credited ? db.prepare('SELECT * FROM customers WHERE id = ?').get(topupReq.customer_id) : null;
-        if (credited && settings.whatsapp_enabled && customer && customer.phone) {
+        // Kirim notifikasi WA ke pelanggan
+        const customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(topupReq.customer_id);
+        if (settings.whatsapp_enabled && customer && customer.phone) {
           try {
             const { sendWA, whatsappStatus } = await import('../services/whatsappBot.mjs');
             if (whatsappStatus.connection === 'open') {
@@ -3222,6 +3124,8 @@ router.post('/payment/callback', express.json({
       const agentTopupReq = db.prepare('SELECT * FROM agent_topup_requests WHERE payment_order_id = ? OR id = ?').get(gatewayOrderId, gatewayOrderId.replace('AGTOP', '').replace(/^-/, ''));
       if (agentTopupReq && String(agentTopupReq.status) === 'pending') {
         const reqId = Number(agentTopupReq.id);
+        logger.info(`[Webhook] Pembayaran Top-Up Agen diterima via ${gateway} untuk Request ID: ${reqId}`);
+        
         let pObj = {};
         try {
           pObj = agentTopupReq.payment_payload ? JSON.parse(agentTopupReq.payment_payload) : {};
@@ -3229,31 +3133,22 @@ router.post('/payment/callback', express.json({
         const uniqueCode = Number(pObj.unique_code || 0);
         const creditAmount = Number(pObj.total_amount || (Number(agentTopupReq.amount || 0) + uniqueCode));
 
-        if (!isAmountAcceptable(callbackAmount, agentTopupReq.amount)) {
-          logger.error(`[Webhook] Nominal Top-Up Agen tidak cocok untuk Request ID ${reqId}: diterima=${callbackAmount}, seharusnya=${agentTopupReq.amount}`);
-          return res.status(400).json({ success: false, message: 'Amount mismatch' });
-        }
-
-        logger.info(`[Webhook] Pembayaran Top-Up Agen diterima via ${gateway} untuk Request ID: ${reqId}`);
-
-        const credited = db.transaction(() => {
-          const upd = db.prepare(`UPDATE agent_topup_requests SET status='paid', paid_at=(NOW_LOCAL()), updated_at=(NOW_LOCAL()) WHERE id=? AND status='pending'`).run(reqId);
-          if (upd.changes !== 1) return false;
+        db.transaction(() => {
           const freshAgent = db.prepare('SELECT * FROM agents WHERE id = ?').get(agentTopupReq.agent_id);
           const balBefore = Number(freshAgent?.balance || 0);
           const balAfter = balBefore + creditAmount;
 
+          db.prepare(`UPDATE agent_topup_requests SET status='paid', paid_at=(NOW_LOCAL()), updated_at=(NOW_LOCAL()) WHERE id=?`).run(reqId);
           db.prepare(`UPDATE agents SET balance = ? WHERE id=?`).run(balAfter, agentTopupReq.agent_id);
           db.prepare(`
             INSERT INTO agent_transactions (agent_id, type, amount_buy, amount_sell, fee, balance_before, balance_after, note, created_at)
             VALUES (?, 'topup', ?, ?, 0, ?, ?, ?, (NOW_LOCAL()))
           `).run(agentTopupReq.agent_id, creditAmount, creditAmount, balBefore, balAfter, `Top-Up Deposit + Kode Unik (${uniqueCode > 0 ? '+Rp ' + uniqueCode : ''}) via ${String(gateway || 'Payment Gateway').toUpperCase()} (Req #${reqId})`);
-          return true;
         })();
 
         // Kirim notifikasi WA ke Agen
-        const agent = credited ? db.prepare('SELECT * FROM agents WHERE id = ?').get(agentTopupReq.agent_id) : null;
-        if (credited && settings.whatsapp_enabled && agent && agent.phone) {
+        const agent = db.prepare('SELECT * FROM agents WHERE id = ?').get(agentTopupReq.agent_id);
+        if (settings.whatsapp_enabled && agent && agent.phone) {
           try {
             const { sendWA, whatsappStatus } = await import('../services/whatsappBot.mjs');
             if (whatsappStatus.connection === 'open') {
@@ -3281,10 +3176,6 @@ router.post('/payment/callback', express.json({
       if (order) {
         const orderId = Number(order.id || 0);
         if (!Number.isFinite(orderId) || orderId <= 0) return res.json({ success: true });
-        if (!isAmountAcceptable(callbackAmount, order.price)) {
-          logger.error(`[Webhook] Nominal Voucher tidak cocok untuk Order ID ${orderId}: diterima=${callbackAmount}, seharusnya=${order.price}`);
-          return res.status(400).json({ success: false, message: 'Amount mismatch' });
-        }
 
         logger.info(`[Webhook] Pembayaran diterima via ${gateway} untuk Voucher Order ID: ${orderId}`);
 
@@ -3322,8 +3213,6 @@ router.post('/payment/callback', express.json({
           while (attempt < 10) {
             attempt++;
             const coreLen = Math.max(4, codeLength - prefix.length);
-            const code = prefix + genCustomCode(coreLen, charset);
-            const pass = code;
             const now = new Date();
             const dd = String(now.getDate()).padStart(2, '0');
             const mm = String(now.getMonth() + 1).padStart(2, '0');
@@ -3361,18 +3250,6 @@ router.post('/payment/callback', express.json({
                 updated_at=(NOW_LOCAL())
             WHERE id=?
           `).run(created.code, created.pass, created.comment, orderId);
-
-          try {
-            const soundboxSvc = require('../services/soundboxService');
-            soundboxSvc.queueSoundboxEvent({
-              type: 'voucher',
-              title: 'Voucher #' + orderId,
-              amount: fresh.price,
-              customerName: fresh.profile_name || 'Hotspot'
-            });
-          } catch (e) {
-            logger.warn('[Soundbox] CP voucher event error: ' + (e?.message || e));
-          }
 
           if (settings.whatsapp_enabled) {
             try {
@@ -3415,10 +3292,6 @@ router.post('/payment/callback', express.json({
 
       const checkInv = billingSvc.getInvoiceById(idNum);
       if (checkInv && checkInv.status !== 'paid') {
-        if (!isAmountAcceptable(callbackAmount, checkInv.amount)) {
-          logger.error(`[Webhook] Nominal Invoice tidak cocok untuk Invoice ID ${idNum}: diterima=${callbackAmount}, seharusnya=${checkInv.amount}`);
-          return res.status(400).json({ success: false, message: 'Amount mismatch' });
-        }
         billingSvc.markAsPaid(idNum, gateway, `Otomatis via Webhook ${gateway}`);
 
         const customer = customerSvc.getCustomerById(checkInv.customer_id);

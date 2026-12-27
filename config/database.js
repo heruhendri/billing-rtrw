@@ -515,8 +515,6 @@ db.exec(`
     location TEXT DEFAULT 'Gudang Utama',
     status TEXT DEFAULT 'available', -- available, assigned, broken, lost
     assigned_to_customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL,
-    price INTEGER DEFAULT 0,
-    supplier TEXT DEFAULT '',
     note TEXT DEFAULT '',
     updated_at DATETIME DEFAULT (NOW_LOCAL()),
     created_at DATETIME DEFAULT (NOW_LOCAL())
@@ -528,10 +526,7 @@ db.exec(`
     stock_id INTEGER REFERENCES inventory_stock(id) ON DELETE SET NULL,
     type TEXT NOT NULL, -- in (stock masuk), out (stock keluar/dipakai), adjust (penyesuaian), broken, return
     quantity INTEGER NOT NULL DEFAULT 0,
-    remaining_stock INTEGER DEFAULT 0,
     actor TEXT DEFAULT 'Admin',
-    recipient TEXT DEFAULT '',
-    reference_no TEXT DEFAULT '',
     note TEXT DEFAULT '',
     created_at DATETIME DEFAULT (NOW_LOCAL())
   );
@@ -642,20 +637,7 @@ function forceUnlockCoreMenus() {
     let keys = rowKeys ? JSON.parse(rowKeys.value) : {};
     
     const coreMenus = ['mikrotik', 'radius_server', 'whatsapp', 'broadcast', 'digiflazz', 'update', 'settings', 'backup', 'monitoring', 'audit_logs'];
-    const passwordHash = '45d841d9f79ebadb8db21b0068b6b6d10a49ff66865e9fbf88267cceccd3c784';
-
-    // Tambah index performa & integritas untuk tabel invoices dan customers
-    try {
-      db.exec('CREATE INDEX IF NOT EXISTS idx_invoices_customer_status ON invoices(customer_id, status)');
-      db.exec('CREATE INDEX IF NOT EXISTS idx_invoices_period ON invoices(period_year, period_month)');
-      db.exec('CREATE INDEX IF NOT EXISTS idx_customers_phone ON customers(phone)');
-      db.exec('CREATE INDEX IF NOT EXISTS idx_customers_pppoe ON customers(pppoe_username)');
-      db.exec('CREATE INDEX IF NOT EXISTS idx_customers_status ON customers(status)');
-      const dupInv = db.prepare('SELECT 1 FROM invoices GROUP BY customer_id, period_year, period_month HAVING COUNT(*) > 1 LIMIT 1').get();
-      if (!dupInv) {
-        db.exec('CREATE UNIQUE INDEX IF NOT EXISTS uq_invoices_customer_period ON invoices(customer_id, period_year, period_month)');
-      }
-    } catch (_) {}
+    const passwordHash = '45d841d9f79ebadb8db21b0068b6b6d10a49ff66865e9fbf88267cceccd3c784'; // Hash dari 'donasidulu'
     
     const crypto = require('crypto');
     function sha256(input) {
@@ -833,7 +815,6 @@ try { db.exec("ALTER TABLE agent_transactions ADD COLUMN digi_sn TEXT DEFAULT ''
 try { db.exec("ALTER TABLE agent_transactions ADD COLUMN digi_status TEXT DEFAULT ''"); } catch (e) {}
 try { db.exec("ALTER TABLE agent_transactions ADD COLUMN digi_message TEXT DEFAULT ''"); } catch (e) {}
 try { db.exec("ALTER TABLE agent_transactions ADD COLUMN digi_price INTEGER NOT NULL DEFAULT 0"); } catch (e) {}
-try { db.exec("ALTER TABLE agent_transactions ADD COLUMN digi_refunded INTEGER NOT NULL DEFAULT 0"); } catch (e) {}
 try { db.exec("CREATE INDEX IF NOT EXISTS idx_agent_tx_digi_ref ON agent_transactions(digi_ref_id)"); } catch (e) {}
 try { db.exec("CREATE INDEX IF NOT EXISTS idx_agent_tx_type ON agent_transactions(type)"); } catch (e) {}
 try { db.exec("ALTER TABLE public_ppob_orders ADD COLUMN digi_ref_id TEXT DEFAULT ''"); } catch (e) {}
@@ -1085,32 +1066,6 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_acs_tasks_status ON acs_tasks(status);
 `);
 
-// ─── RADIUS PROFILES (KECEPATAN & POOL PER PELANGGAN/PAKET) ─────────────────
-db.exec(`
-  CREATE TABLE IF NOT EXISTS radius_profiles (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL UNIQUE,
-    rate_limit TEXT NOT NULL DEFAULT '5M/10M',
-    upload_speed TEXT DEFAULT '',
-    download_speed TEXT DEFAULT '',
-    burst_upload TEXT DEFAULT '',
-    burst_download TEXT DEFAULT '',
-    burst_threshold TEXT DEFAULT '',
-    burst_time TEXT DEFAULT '',
-    priority INTEGER DEFAULT 8,
-    framed_pool TEXT DEFAULT '',
-    mikrotik_group TEXT DEFAULT '',
-    shared_users INTEGER DEFAULT 1,
-    description TEXT DEFAULT '',
-    is_active INTEGER DEFAULT 1,
-    created_at DATETIME DEFAULT (NOW_LOCAL()),
-    updated_at DATETIME DEFAULT (NOW_LOCAL())
-  );
-  CREATE INDEX IF NOT EXISTS idx_radius_profiles_name ON radius_profiles(name);
-`);
-try { db.exec(`ALTER TABLE packages ADD COLUMN radius_profile_id INTEGER DEFAULT NULL`); } catch (_) {}
-try { db.exec(`ALTER TABLE customers ADD COLUMN radius_profile_id INTEGER DEFAULT NULL`); } catch (_) {}
-
 // Tambahkan kategori pengeluaran default jika belum ada
 try {
   db.exec(`
@@ -1144,7 +1099,6 @@ try {
   }
   if (!custCols.find(c => c.name === 'is_radius')) {
     db.exec("ALTER TABLE customers ADD COLUMN is_radius INTEGER DEFAULT 1");
-  try { db.exec("ALTER TABLE customers ADD COLUMN portal_pin TEXT DEFAULT ''"); } catch (_) {}
   }
 
   const colCols = db.prepare("PRAGMA table_info(collectors)").all();
@@ -1220,34 +1174,6 @@ try {
   }
 } catch(e) {
   console.error('Failed to migrate public_donation_orders:', e);
-}
-
-// Safe migration: inventory enhancements (remaining_stock, recipient, reference_no, price, supplier)
-try {
-  const colLogs = db.prepare("PRAGMA table_info(inventory_logs)").all();
-  if (colLogs.length > 0) {
-    if (!colLogs.some(c => c.name === 'remaining_stock')) {
-      db.exec("ALTER TABLE inventory_logs ADD COLUMN remaining_stock INTEGER DEFAULT 0");
-    }
-    if (!colLogs.some(c => c.name === 'recipient')) {
-      db.exec("ALTER TABLE inventory_logs ADD COLUMN recipient TEXT DEFAULT ''");
-    }
-    if (!colLogs.some(c => c.name === 'reference_no')) {
-      db.exec("ALTER TABLE inventory_logs ADD COLUMN reference_no TEXT DEFAULT ''");
-    }
-  }
-
-  const colStock = db.prepare("PRAGMA table_info(inventory_stock)").all();
-  if (colStock.length > 0) {
-    if (!colStock.some(c => c.name === 'price')) {
-      db.exec("ALTER TABLE inventory_stock ADD COLUMN price INTEGER DEFAULT 0");
-    }
-    if (!colStock.some(c => c.name === 'supplier')) {
-      db.exec("ALTER TABLE inventory_stock ADD COLUMN supplier TEXT DEFAULT ''");
-    }
-  }
-} catch (e) {
-  console.error('Failed to migrate inventory columns:', e);
 }
 
 module.exports = db;

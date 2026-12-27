@@ -4,378 +4,166 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><%= t('customer.otp_title', 'Verifikasi OTP') %> | Portal ISP</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#0b1117">
+  <meta name="theme-color" content="#0f172a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="apple-touch-icon" href="/img/logo.png">
   <link rel="icon" href="/img/logo.png">
   <style>
-    :root {
-      --bg: #080d14;
-      --glass: rgba(16, 24, 34, 0.72);
-      --glass-tile: rgba(255, 255, 255, 0.055);
-      --glass-border: rgba(255, 255, 255, 0.12);
-      --primary: #10b981;
-      --primary-glow: rgba(16, 185, 129, 0.42);
-      --gold: #e5c07b;
-      --gold-soft: rgba(229, 192, 123, 0.16);
-      --gold-border: rgba(229, 192, 123, 0.42);
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --err: #fb7185;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
     body {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    .otp-container {
       min-height: 100vh;
-      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
-      color: var(--text);
-      background:
-        radial-gradient(620px 420px at 18% 12%, rgba(16, 185, 129, 0.22), transparent 62%),
-        radial-gradient(540px 380px at 84% 85%, rgba(229, 192, 123, 0.16), transparent 62%),
-        radial-gradient(480px 340px at 80% 18%, rgba(56, 189, 248, 0.14), transparent 60%),
-        var(--bg);
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 20px;
-      overflow-x: hidden;
     }
-
-    .otp-shell {
-      width: 100%;
-      max-width: 430px;
-      position: relative;
-      z-index: 2;
-    }
-
-    .glass-card {
-      background: var(--glass);
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
-      border: 1px solid var(--glass-border);
-      border-radius: 28px;
-      padding: 34px 28px 26px;
-      box-shadow:
-        0 28px 70px rgba(0, 0, 0, 0.58),
-        inset 0 1px 0 rgba(255, 255, 255, 0.16),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.04);
-      position: relative;
-      overflow: hidden;
-    }
-
-    .glass-card::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 16%;
-      right: 16%;
-      height: 2px;
-      background: linear-gradient(90deg, transparent, var(--gold), var(--primary), transparent);
-      opacity: 0.85;
-    }
-
-    .crest-wrap {
-      width: 68px;
-      height: 68px;
-      margin: 0 auto 18px;
-      border-radius: 20px;
-      background: linear-gradient(145deg, rgba(16, 185, 129, 0.22), rgba(229, 192, 123, 0.16));
-      border: 1px solid var(--gold-border);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 10px 28px rgba(16, 185, 129, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-    }
-
-    .crest-wrap img {
-      width: 42px;
-      height: 42px;
-      object-fit: contain;
-      border-radius: 10px;
-    }
-
-    .otp-title {
-      text-align: center;
-      font-size: 23px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      margin-bottom: 6px;
-    }
-
-    .otp-sub {
-      text-align: center;
-      font-size: 13.5px;
-      color: var(--muted);
-      line-height: 1.5;
-      margin-bottom: 18px;
-    }
-
-    .phone-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.34);
-      color: #6ee7b7;
-      font-size: 13px;
-      font-weight: 700;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      margin-top: 8px;
-    }
-
-    .err-banner {
-      background: rgba(251, 113, 133, 0.12);
-      border: 1px solid rgba(251, 113, 133, 0.38);
-      color: #fda4af;
-      border-radius: 14px;
-      padding: 11px 14px;
-      font-size: 13px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 18px;
-      animation: errShake 0.38s ease;
-    }
-
-    @keyframes errShake {
-      0%, 100% { transform: translateX(0); }
-      22% { transform: translateX(-6px); }
-      55% { transform: translateX(6px); }
-      80% { transform: translateX(-3px); }
-    }
-
-    .otp-label {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 11.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--muted);
-      margin-bottom: 10px;
-    }
-
-    .otp-tiles {
-      display: grid;
-      grid-template-columns: repeat(var(--otp-len, 6), 1fr);
-      gap: 10px;
-      margin-bottom: 22px;
-    }
-
-    .otp-tile {
-      width: 100%;
-      height: 58px;
-      border-radius: 15px;
-      background: var(--glass-tile);
-      border: 1.5px solid rgba(255, 255, 255, 0.14);
-      color: #ffffff;
-      font-size: 24px;
-      font-weight: 800;
-      text-align: center;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      outline: none;
-      caret-color: var(--gold);
-      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
-      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.28);
-    }
-
-    .otp-tile:focus {
-      transform: translateY(-2px);
-      background: rgba(16, 185, 129, 0.11);
-      border-color: var(--gold);
-      box-shadow: 0 0 0 3px var(--gold-soft), 0 10px 22px rgba(0, 0, 0, 0.32);
-    }
-
-    .otp-tile.filled {
-      border-color: rgba(16, 185, 129, 0.62);
-      background: rgba(16, 185, 129, 0.10);
-    }
-
-    .btn-glass-verify {
-      width: 100%;
-      height: 50px;
+    .otp-card {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
       border: none;
-      border-radius: 14px;
-      background: linear-gradient(135deg, #10b981 0%, #059669 55%, #0d9488 100%);
-      color: #ffffff;
-      font-size: 15px;
-      font-weight: 700;
-      font-family: inherit;
-      cursor: pointer;
+      border-radius: 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+      overflow: hidden;
+      max-width: 400px;
+      width: 100%;
+    }
+    .otp-header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 30px 20px;
+      text-align: center;
+    }
+    .logo-container {
+      width: 80px;
+      height: 80px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
-      box-shadow: 0 12px 26px rgba(16, 185, 129, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+      margin: 0 auto 15px;
     }
-
-    .btn-glass-verify:hover {
+    .logo-container img {
+      width: 50px;
+      height: 50px;
+      object-fit: contain;
+    }
+    .form-container {
+      padding: 30px 25px;
+    }
+    .form-floating {
+      margin-bottom: 20px;
+    }
+    .form-control {
+      border: 2px solid #e9ecef;
+      border-radius: 12px;
+      padding: 15px 20px;
+      font-size: 16px;
+      transition: all 0.3s ease;
+      text-align: center;
+      letter-spacing: 2px;
+      font-weight: 600;
+    }
+    .form-control:focus {
+      border-color: #667eea;
+      box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+    }
+    .btn-verify {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border: none;
+      border-radius: 12px;
+      padding: 15px;
+      font-size: 16px;
+      font-weight: 600;
+      transition: all 0.3s ease;
+    }
+    .btn-verify:hover {
       transform: translateY(-2px);
-      filter: brightness(1.06);
-      box-shadow: 0 16px 32px rgba(16, 185, 129, 0.45);
+      box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
     }
-
-    .btn-glass-verify:active {
-      transform: translateY(0);
+    .alert {
+      border-radius: 12px;
+      border: none;
+      padding: 12px 16px;
     }
-
-    .otp-hint {
-      text-align: center;
+    .alert-danger {
+      background: rgba(220, 53, 69, 0.1);
+      color: #dc3545;
+      border-left: 4px solid #dc3545;
+    }
+    .footer-text {
+      color: #6c757d;
       font-size: 12px;
-      color: var(--muted);
-      margin-top: 16px;
-    }
-
-    .otp-footer {
-      text-align: center;
-      font-size: 11.5px;
-      color: rgba(148, 163, 184, 0.72);
       margin-top: 20px;
-      padding-top: 14px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
     }
-
-    @media (max-width: 440px) {
-      .glass-card { padding: 26px 18px 22px; border-radius: 22px; }
-      .otp-tiles { gap: 7px; }
-      .otp-tile { height: 52px; font-size: 21px; border-radius: 12px; }
+    .otp-info {
+      background: rgba(102, 126, 234, 0.1);
+      border-radius: 12px;
+      padding: 15px;
+      margin-bottom: 20px;
+      border-left: 4px solid #667eea;
+    }
+    @media (max-width: 576px) {
+      .otp-container {
+        padding: 10px;
+      }
+      .otp-card {
+        border-radius: 15px;
+      }
+      .form-container {
+        padding: 25px 20px;
+      }
     }
   </style>
 </head>
 <body>
-  <% const _len = Math.max(4, Math.min(8, Number(otp_length) || 6)); %>
-  <div class="otp-shell">
-    <div class="glass-card">
-      <div class="crest-wrap">
-        <img src="/img/logo.png" alt="Logo" onerror="this.style.display='none';this.parentElement.innerHTML='<i class=&quot;bi bi-shield-lock-fill&quot; style=&quot;font-size:30px;color:#e5c07b;&quot;></i>'">
-      </div>
-      <h1 class="otp-title">Verifikasi OTP</h1>
-      <div class="otp-sub">
-        Masukkan kode verifikasi yang dikirim via WhatsApp ke:
-        <div><span class="phone-pill"><i class="bi bi-whatsapp"></i> <%= phone %></span></div>
-      </div>
-
-      <% if (error) { %>
-        <div class="err-banner" role="alert">
-          <i class="bi bi-exclamation-triangle-fill"></i>
-          <span><%= error %></span>
+  <div class="otp-container">
+    <div class="otp-card">
+      <div class="otp-header">
+        <div class="logo-container">
+          <img src="/img/logo.png" alt="Logo">
         </div>
-      <% } %>
-
-      <form method="POST" action="/customer/otp" id="glassyOtpForm">
-        <input type="hidden" name="phone" value="<%= phone %>">
-        <input type="hidden" id="otp" name="otp" required>
-
-        <div class="otp-label">
-          <span><i class="bi bi-shield-lock" style="color:var(--gold);margin-right:4px;"></i>Kode OTP (<%= _len %> Digit)</span>
-          <span style="color:var(--gold);font-size:10.5px;">Bisa tempel (Paste)</span>
-        </div>
-
-        <div class="otp-tiles" id="otpTiles" style="--otp-len:<%= _len %>;">
-          <% for (let i = 0; i < _len; i++) { %>
-            <input
-              type="text"
-              class="otp-tile"
-              inputmode="numeric"
-              pattern="[0-9]*"
-              maxlength="1"
-              autocomplete="<%= i === 0 ? 'one-time-code' : 'off' %>"
-              aria-label="Digit OTP <%= i + 1 %>"
-              <%= i === 0 ? 'autofocus' : '' %>
-            >
-          <% } %>
-        </div>
-
-        <button type="submit" class="btn-glass-verify" id="btnVerifyOtp">
-          <i class="bi bi-check-circle-fill"></i>
-          <span>Verifikasi Sekarang</span>
-        </button>
-      </form>
-
-      <div class="otp-hint">
-        <i class="bi bi-lock-fill" style="color:var(--primary);margin-right:4px;"></i>
-        Kode bersifat rahasia, jangan bagikan kepada siapa pun.
+        <h4 class="mb-1 fw-bold">Verifikasi OTP</h4>
+        <p class="mb-0 opacity-75">Masukkan kode OTP dari WhatsApp</p>
       </div>
-
-      <div class="otp-footer">
-        &copy; <%= new Date().getFullYear() %> ALIJAYA DIGITAL NETWORK
+      <div class="form-container">
+        <% if (error) { %>
+          <div class="alert alert-danger">
+            <i class="bi bi-exclamation-triangle me-2"></i><%= error %>
+          </div>
+        <% } %>
+        <div class="otp-info">
+          <i class="bi bi-info-circle me-2"></i>
+          Kode OTP telah dikirim ke nomor <strong><%= phone %></strong>
+        </div>
+        <form method="POST" action="/customer/otp">
+          <input type="hidden" name="phone" value="<%= phone %>">
+          <div class="form-floating">
+            <input type="text" class="form-control" id="otp" name="otp" placeholder="Kode OTP" required pattern="[0-9]{<%= otp_length %>}" maxlength="<%= otp_length %>" autofocus>
+            <label for="otp">
+              <i class="bi bi-shield-lock me-2"></i>Kode OTP (<%= otp_length %> digit)
+            </label>
+          </div>
+          <button type="submit" class="btn btn-primary btn-verify w-100">
+            <i class="bi bi-check-circle me-2"></i>Verifikasi
+          </button>
+        </form>
+        <div class="text-center footer-text">
+          &copy; <%= new Date().getFullYear() %> ALIJAYA DIGITAL NETWORK
+        </div>
       </div>
     </div>
   </div>
-
   <script>
-    (function() {
-      const tiles = Array.from(document.querySelectorAll('#otpTiles .otp-tile'));
-      const hidden = document.getElementById('otp');
-      const form = document.getElementById('glassyOtpForm');
-
-      function syncValue() {
-        const code = tiles.map(t => t.value.replace(/\D/g, '')).join('');
-        hidden.value = code;
-        tiles.forEach(t => t.classList.toggle('filled', t.value.length > 0));
-      }
-
-      tiles.forEach((tile, idx) => {
-        tile.addEventListener('input', (e) => {
-          const digits = (e.target.value || '').replace(/\D/g, '');
-          if (digits.length > 1) {
-            digits.slice(0, tiles.length - idx).split('').forEach((ch, offset) => {
-              if (tiles[idx + offset]) tiles[idx + offset].value = ch;
-            });
-            const nextIdx = Math.min(idx + digits.length, tiles.length - 1);
-            tiles[nextIdx].focus();
-          } else {
-            e.target.value = digits;
-            if (digits && idx < tiles.length - 1) tiles[idx + 1].focus();
-          }
-          syncValue();
-        });
-
-        tile.addEventListener('keydown', (e) => {
-          if (e.key === 'Backspace' && !tile.value && idx > 0) {
-            tiles[idx - 1].value = '';
-            tiles[idx - 1].focus();
-            syncValue();
-          } else if (e.key === 'ArrowLeft' && idx > 0) {
-            tiles[idx - 1].focus();
-          } else if (e.key === 'ArrowRight' && idx < tiles.length - 1) {
-            tiles[idx + 1].focus();
-          }
-        });
-
-        tile.addEventListener('paste', (e) => {
-          const text = (e.clipboardData || window.clipboardData).getData('text') || '';
-          const digits = text.replace(/\D/g, '').slice(0, tiles.length);
-          if (!digits) return;
-          e.preventDefault();
-          digits.split('').forEach((ch, i) => { if (tiles[i]) tiles[i].value = ch; });
-          tiles[Math.min(digits.length, tiles.length) - 1].focus();
-          syncValue();
-        });
-      });
-
-      form.addEventListener('submit', (e) => {
-        syncValue();
-        if (hidden.value.length < tiles.length) {
-          e.preventDefault();
-          const firstEmpty = tiles.find(t => !t.value) || tiles[0];
-          firstEmpty.focus();
-        }
-      });
-    })();
-
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js', { scope: '/customer/' }).catch(() => {});
@@ -383,4 +171,4 @@
     }
   </script>
 </body>
-</html>
+</html> 

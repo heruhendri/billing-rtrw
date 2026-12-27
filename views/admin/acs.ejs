@@ -10,7 +10,6 @@
         .stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:20px; margin-bottom:30px; }
         .stat-card { background:var(--card-bg); border:1px solid var(--border); border-radius:18px; padding:24px; display:flex; align-items:center; gap:20px; cursor:pointer; transition:all 0.3s; position:relative; overflow:hidden; }
         .stat-card:hover { transform:translateY(-5px); border-color:var(--primary); background:var(--sidebar-bg); }
-        .stat-card.active-filter { border-color:var(--card-color) !important; box-shadow:0 0 0 2px color-mix(in srgb, var(--card-color) 35%, transparent), 0 12px 26px rgba(0,0,0,0.28); transform:translateY(-3px); }
         .stat-card::after { content:''; position:absolute; left:0; top:0; height:100%; width:4px; background:var(--card-color); }
         .stat-icon { width:52px; height:52px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:24px; background:var(--sub-bg); color:var(--card-color); }
         .stat-info h3 { font-size:28px; font-weight:800; margin:0; line-height:1; }
@@ -21,27 +20,27 @@
         .tab-bar button { padding:18px 25px; background:none; border:none; color:var(--muted); font-weight:600; cursor:pointer; transition:all 0.3s; border-bottom:3px solid transparent; display:flex; align-items:center; gap:8px; font-size:14px; }
         .tab-bar button.active { color:var(--primary); border-bottom-color:var(--primary); background:rgba(59,130,246,0.05); }
 
-        .tab-pane { padding:20px 16px; display:none; animation:fadeIn 0.4s ease; }
+        .tab-pane { padding:30px; display:none; animation:fadeIn 0.4s ease; }
         .tab-pane.active { display:block; }
         @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
 
         .table-container { width:100%; overflow-x:auto; }
         table { width:100%; border-collapse:collapse; }
-        th { background:var(--sub-bg); color:var(--muted); font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:0.5px; padding:10px 8px; text-align:left; white-space:nowrap; }
-        td { padding:8px 8px; border-bottom:1px solid var(--border); font-size:12px; color:var(--text); vertical-align:middle; }
+        th { background:var(--sub-bg); color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:1px; padding:15px 20px; text-align:left; }
+        td { padding:15px 20px; border-bottom:1px solid var(--border); font-size:13px; color:var(--text); vertical-align:middle; }
         tr:hover td { background:var(--hover-bg); }
 
-        .status-badge { padding:3px 8px; border-radius:12px; font-size:10px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; gap:4px; text-transform:uppercase; min-width:38px; }
-        .status-up { background:rgba(16,185,129,0.12); color:#10B981; border:1px solid rgba(16,185,129,0.25); }
-        .status-down { background:rgba(239,68,68,0.12); color:#EF4444; border:1px solid rgba(239,68,68,0.25); }
+        .status-badge { padding:6px 12px; border-radius:20px; font-size:11px; font-weight:700; display:inline-flex; align-items:center; gap:6px; }
+        .status-up { background:rgba(16,185,129,0.1); color:#10B981; border:1px solid rgba(16,185,129,0.2); }
+        .status-down { background:rgba(239,68,68,0.1); color:#EF4444; border:1px solid rgba(239,68,68,0.2); }
 
-        .btn-action { width:28px; height:28px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--border); background:var(--sub-bg); color:var(--muted); cursor:pointer; transition:all 0.2s; font-size:11px; }
-        .btn-action:hover { background:var(--primary); color:white; border-color:var(--primary); transform:scale(1.08); }
+        .btn-action { width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; border:1px solid var(--border); background:var(--sub-bg); color:var(--muted); cursor:pointer; transition:all 0.2s; }
+        .btn-action:hover { background:var(--primary); color:white; border-color:var(--primary); transform:scale(1.1); }
         .btn-action.danger:hover { background:var(--danger); border-color:var(--danger); }
         .btn-action:disabled { opacity:0.5; cursor:not-allowed; }
         .btn-action:disabled:hover { background:var(--sub-bg); color:var(--muted); border-color:var(--border); transform:none; }
 
-        .acs-server-tag { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:5px; font-size:10px; font-weight:600; background:rgba(59,130,246,0.1); color:var(--primary); border:1px solid rgba(59,130,246,0.2); white-space:nowrap; }
+        .acs-server-tag { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:6px; font-size:11px; font-weight:600; background:rgba(59,130,246,0.1); color:var(--primary); border:1px solid rgba(59,130,246,0.2); }
         .acs-server-tag.offline { background:rgba(239,68,68,0.1); color:#EF4444; border-color:rgba(239,68,68,0.2); }
 
         .modal-overlay { position:fixed; inset:0; background:var(--overlay-bg); backdrop-filter:blur(6px); display:none; align-items:center; justify-content:center; z-index:2000; padding:20px; }
@@ -68,56 +67,26 @@
         </div>
     </div>
     <div class="page">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; flex-wrap:wrap; gap:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px;">
             <h1 class="page-title" style="margin:0;">GenieACS Monitoring</h1>
-            <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                <button class="btn btn-g" onclick="openMigrateAcsUrlModal('all')" title="Ubah URL TR-069 Server ACS untuk semua ONU atau ONU terpilih">
-                    <i class="bi bi-arrow-left-right"></i> Migrasi URL ACS
-                </button>
-                <button class="btn btn-p" onclick="syncAllACS()">
-                    <i class="fas fa-sync-alt"></i> Sync All ACS
-                </button>
-            </div>
+            <button class="btn btn-p" onclick="syncAllACS()">
+                <i class="fas fa-sync-alt"></i> Sync All ACS
+            </button>
         </div>
 
-        <%
-          const isHighRxDevice = (dev) => {
-            const rxText = dev.rx_power;
-            if (rxText === 'LOS' || rxText === '0' || rxText === '0.00') return true;
-            const n = parseFloat(rxText);
-            return !isNaN(n) && n < -24;
-          };
-          const onlineCount = devices.filter(d => d.isOnline).length;
-          const offlineCount = devices.length - onlineCount;
-          const highRxCount = devices.filter(d => isHighRxDevice(d)).length;
-        %>
         <div class="stats-grid">
-            <div class="stat-card active-filter" id="card-filter-all" onclick="filterDevicesByCard('all')" style="--card-color: var(--primary)" title="Tampilkan semua perangkat">
+            <div class="stat-card" style="--card-color: var(--primary)">
                 <div class="stat-icon"><i class="fas fa-microchip"></i></div>
                 <div class="stat-info">
                     <h3><%= devices.length %></h3>
                     <p>Total Devices</p>
                 </div>
             </div>
-            <div class="stat-card" id="card-filter-online" onclick="filterDevicesByCard('online')" style="--card-color: #10B981" title="Filter perangkat Online">
+            <div class="stat-card" style="--card-color: #10B981">
                 <div class="stat-icon"><i class="fas fa-wifi"></i></div>
                 <div class="stat-info">
-                    <h3><%= onlineCount %></h3>
+                    <h3><%= devices.filter(d => d.isOnline).length %></h3>
                     <p>Online</p>
-                </div>
-            </div>
-            <div class="stat-card" id="card-filter-offline" onclick="filterDevicesByCard('offline')" style="--card-color: #EF4444" title="Filter perangkat Offline">
-                <div class="stat-icon"><i class="bi bi-wifi-off"></i></div>
-                <div class="stat-info">
-                    <h3><%= offlineCount %></h3>
-                    <p>Offline</p>
-                </div>
-            </div>
-            <div class="stat-card" id="card-filter-high_rx" onclick="filterDevicesByCard('high_rx')" style="--card-color: #F59E0B" title="Filter perangkat dengan redaman tinggi (RX < -24 dBm / LOS)">
-                <div class="stat-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
-                <div class="stat-info">
-                    <h3><%= highRxCount %></h3>
-                    <p>Redaman Tinggi <span style="font-size:10px;opacity:0.75;">(&lt; -24 / LOS)</span></p>
                 </div>
             </div>
         </div>
@@ -129,47 +98,29 @@
             </div>
 
             <div id="tab-devices" class="tab-pane active">
-                <form action="/admin/acs" method="GET" class="srow" style="flex-wrap:wrap;">
+                <form action="/admin/acs/search" method="GET" class="srow">
                     <div class="sinput" style="max-width:340px">
                         <i class="bi bi-search"></i>
-                        <input class="fc" id="acsLiveSearch" name="q" value="<%= (typeof searchQuery !== 'undefined' && searchQuery) ? searchQuery : '' %>" placeholder="Cari SN, Pelanggan, PPPoE, SSID, IP..." oninput="onAcsLiveSearch()">
+                        <input class="fc" name="q" placeholder="Search SN, Customer, PPPoE..." required>
                     </div>
-                    <select class="fs" id="acsFilter" name="acs" style="width:190px" onchange="this.form.submit()">
-                        <option value="all" <%= (!selectedAcsId || selectedAcsId === 'all') ? 'selected' : '' %>>All ACS Servers</option>
+                    <select class="fs" id="acsFilter" name="acs" style="width:200px" onchange="this.form.submit()">
+                        <option value="all">All ACS Servers</option>
                         <% acsServers.forEach(s => { %>
                             <option value="<%= s.id %>" <%= String(selectedAcsId) === String(s.id) ? 'selected' : '' %>><%= s.name %></option>
                         <% }); %>
                     </select>
-                    <select class="fs" id="acsModelFilter" style="width:170px" onchange="applyAcsTableView(true)" title="Filter berdasarkan model ONU">
-                        <option value="">Semua Model</option>
-                    </select>
-                    <select class="fs" id="acsPageSize" style="width:125px" onchange="applyAcsTableView(true)" title="Jumlah baris per halaman">
-                        <option value="25">25 / hal</option>
-                        <option value="50" selected>50 / hal</option>
-                        <option value="100">100 / hal</option>
-                        <option value="all">Semua</option>
-                    </select>
-                    <button class="btn btn-g btn-sm" type="submit"><i class="bi bi-search"></i> Cari</button>
+                    <button class="btn btn-g btn-sm" type="submit"><i class="bi bi-search"></i> Search</button>
                     <% if (typeof searchQuery !== 'undefined' && searchQuery) { %>
-                        <a href="/admin/acs<%= (selectedAcsId && selectedAcsId !== 'all') ? '?acs=' + selectedAcsId : '' %>" class="btn btn-g btn-sm"><i class="bi bi-x"></i> Reset</a>
+                        <a href="/admin/acs" class="btn btn-g btn-sm"><i class="bi bi-x"></i> Reset</a>
                     <% } %>
                 </form>
-
-                <!-- Active Summary Card Filter Indicator -->
-                <div id="cardFilterBanner" style="display:none; align-items:center; justify-content:space-between; gap:10px; background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.3); color:var(--text); padding:9px 14px; border-radius:10px; margin-bottom:14px; font-size:12.5px; font-weight:600;">
-                    <span id="cardFilterLabel"><i class="bi bi-funnel-fill me-1"></i> Menampilkan filter aktif</span>
-                    <button type="button" class="btn btn-g btn-sm" onclick="filterDevicesByCard('all')" style="padding:3px 10px; font-size:11px;">
-                        <i class="bi bi-x-lg"></i> Tampilkan Semua
-                    </button>
-                </div>
                 
                 <!-- Bulk Actions Panel -->
                 <div id="bulkActionsPanel" style="display: none; background: rgba(59,130,246,0.05); border: 1px solid rgba(59,130,246,0.15); padding: 12px 20px; border-radius: 12px; margin-bottom: 20px; align-items: center; justify-content: space-between;">
                     <div style="font-size: 13px; font-weight: 600; color: var(--text);">
                         <span id="selectedCount">0</span> perangkat terpilih
                     </div>
-                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                        <button class="btn btn-g btn-sm" onclick="openMigrateAcsUrlModal('selected')" style="border-color: var(--primary); color: var(--primary);"><i class="bi bi-arrow-left-right"></i> Ubah URL ACS Terpilih</button>
+                    <div style="display: flex; gap: 10px;">
                         <button class="btn btn-p btn-sm" onclick="bulkSummon()" style="background: var(--primary);"><i class="fas fa-sync-alt"></i> Summon Terpilih</button>
                         <button class="btn btn-d btn-sm" onclick="bulkDelete()" style="background: var(--danger);"><i class="fas fa-trash"></i> Hapus Terpilih</button>
                     </div>
@@ -179,185 +130,56 @@
                     <table>
                         <thead>
                             <tr>
-                                <th style="width: 32px;"><input type="checkbox" id="selectAllDevices" onchange="toggleSelectAll(this)"></th>
-                                <th style="white-space:nowrap; cursor:pointer; user-select:none;" onclick="sortAcsTable('name')" title="Urutkan nama perangkat">Perangkat <i id="sort-icon-name" class="bi bi-arrow-down-up" style="font-size:10px;opacity:0.55;"></i></th>
-                                <th>Pelanggan</th>
-                                <th style="white-space:nowrap;">PPPoE</th>
-                                <th style="white-space:nowrap;">IP WAN</th>
-                                <th style="white-space:nowrap;">Wi-Fi (SSID)</th>
-                                <th style="white-space:nowrap; cursor:pointer; user-select:none;" onclick="sortAcsTable('rx')" title="Urutkan redaman (terburuk dulu)">Redaman (RX) <i id="sort-icon-rx" class="bi bi-arrow-down-up" style="font-size:10px;opacity:0.55;"></i></th>
-                                <th style="white-space:nowrap;">Uptime</th>
-                                <th style="text-align:center; white-space:nowrap; cursor:pointer; user-select:none;" onclick="sortAcsTable('status')" title="Urutkan status Online/Offline">Status <i id="sort-icon-status" class="bi bi-arrow-down-up" style="font-size:10px;opacity:0.55;"></i></th>
-                                <th style="white-space:nowrap;">Server</th>
-                                <th style="text-align:center; width:125px; white-space:nowrap;">Aksi</th>
+                                <th style="width: 40px;"><input type="checkbox" id="selectAllDevices" onchange="toggleSelectAll(this)"></th>
+                                <th>Device ID / SN</th>
+                                <th>Customer Name</th>
+                                <th>IP Address</th>
+                                <th>RX Power</th>
+                                <th>PPPoE User</th>
+                                <th>ACS Server</th>
+                                <th>Status</th>
+                                <th>Action</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <% if (devices.length === 0) { %>
-                            <tr>
-                                <td colspan="11" class="text-center text-muted" style="padding: 30px;">
-                                    <i class="bi bi-inbox" style="font-size: 28px; display:block; margin-bottom: 8px;"></i>
-                                    Tidak ada perangkat ONU ditemukan.
-                                </td>
-                            </tr>
-                            <% } %>
                             <% devices.forEach(d => { %>
-                            <%
-                              const _isHighRx = isHighRxDevice(d);
-                              const _rxRaw = String(d.rx_power ?? '').trim();
-                              const _rxIsLos = (_rxRaw === 'LOS' || _rxRaw === '0' || _rxRaw === '0.00');
-                              const _rxNum = parseFloat(_rxRaw);
-                              const _rxSort = _rxIsLos ? -999 : (!isNaN(_rxNum) ? _rxNum : 999);
-                              const _modelVal = String((d.model && d.model !== '-') ? d.model : (d.manufacturer && d.manufacturer !== '-' ? d.manufacturer : 'Lainnya')).trim();
-                              const _searchHay = [d.id, d.sn, d.manufacturer, d.model, d.customer_name, d.pppoe_user, d.ip, d.pppoe_ip, (typeof d.wlan_ssid === 'object' && d.wlan_ssid ? d.wlan_ssid._value : d.wlan_ssid), d.acs_server_name].filter(Boolean).join(' ').toLowerCase();
-                            %>
-                            <tr class="acs-device-row"
-                                data-online="<%= d.isOnline ? '1' : '0' %>"
-                                data-high-rx="<%= _isHighRx ? '1' : '0' %>"
-                                data-rx="<%= _rxSort %>"
-                                data-model="<%= _modelVal %>"
-                                data-search="<%= _searchHay %>">
+                            <tr>
                                 <td>
                                     <input type="checkbox" class="device-checkbox" data-id="<%= d.id %>" data-acs="<%= d.acs_server_id || selectedAcsId %>" onchange="updateBulkPanel()">
                                 </td>
                                 <td>
-                                    <% 
-                                      let devName = '-';
-                                      if (d.model && d.model !== '-') {
-                                        devName = (d.manufacturer && d.manufacturer !== '-' && !d.model.toLowerCase().includes(d.manufacturer.toLowerCase()) ? d.manufacturer + ' ' : '') + d.model;
-                                      } else if (d.manufacturer && d.manufacturer !== '-') {
-                                        devName = d.manufacturer;
-                                      } else if (d.sn && d.sn !== '-') {
-                                        devName = d.sn;
-                                      }
-                                    %>
-                                    <a href="/admin/acs/device/<%= encodeURIComponent(d.id) %>?acsId=<%= d.acs_server_id || selectedAcsId %>" class="device-link" title="SN: <%= d.sn %> (<%= d.manufacturer %> <%= d.model %>)">
-                                        <div style="font-weight:700; color:var(--primary); font-size:12px; white-space:nowrap;"><%= devName %></div>
+                                    <a href="/admin/acs/device/<%= encodeURIComponent(d.id) %>?acsId=<%= d.acs_server_id || selectedAcsId %>" class="device-link">
+                                        <div style="font-weight:700; color:var(--primary);"><%= d.sn %></div>
+                                        <div style="font-size:10px; color:var(--muted);"><%= d.id %></div>
                                     </a>
                                 </td>
                                 <td>
                                     <% if (d.customer_name && d.customer_name !== '-') { %>
-                                        <div style="font-weight:700; color:var(--text); font-size:12px; max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="<%= d.customer_name %>">
-                                            <% if (d.customer_id) { %>
-                                                <a href="/admin/customers?q=<%= encodeURIComponent(d.customer_name) %>" style="color:inherit; text-decoration:none;" title="Lihat Data Pelanggan">
-                                                    <i class="bi bi-person-fill text-primary me-1"></i><%= d.customer_name %>
-                                                </a>
-                                            <% } else { %>
-                                                <i class="bi bi-person-fill text-primary me-1"></i><%= d.customer_name %>
-                                            <% } %>
-                                        </div>
+                                        <div style="font-weight:700; color:var(--text);"><i class="bi bi-person-fill text-primary me-1"></i><%= d.customer_name %></div>
                                     <% } else { %>
-                                        <span class="text-muted" style="font-size:11px;">-</span>
+                                        <span class="text-muted" style="font-size:12px;">-</span>
                                     <% } %>
                                 </td>
+                                <td><code><%= d.ip %></code></td>
+                                <td><%= d.rx_power %> dBm</td>
+                                <td><%= d.pppoe_user %></td>
+                                <td><span class="acs-server-tag"><%= d.acs_server_name %></span></td>
                                 <td>
-                                    <% if (d.pppoe_user && d.pppoe_user !== '-') { %>
-                                        <code style="font-weight:600; font-size:11px; max-width:105px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:inline-block;" title="<%= d.pppoe_user %>"><%= d.pppoe_user %></code>
-                                    <% } else { %>
-                                        <span class="text-muted" style="font-size:11px;">-</span>
-                                    <% } %>
-                                </td>
-                                <td>
-                                    <% const devIp = d.ip || d.pppoe_ip; %>
-                                    <% if (devIp && devIp !== '-' && devIp !== '0.0.0.0') { %>
-                                        <code style="color:var(--text); font-size:11px; white-space:nowrap;"><%= devIp %></code>
-                                    <% } else { %>
-                                        <span class="text-muted" style="font-size:11px;">-</span>
-                                    <% } %>
-                                </td>
-                                <td>
-                                    <% 
-                                      const strSsid = (typeof d.wlan_ssid === 'object' && d.wlan_ssid !== null) ? String(d.wlan_ssid._value || '') : String(d.wlan_ssid || '');
-                                      const strCustName = (typeof d.customer_name === 'object' && d.customer_name !== null) ? String(d.customer_name.name || d.customer_name._value || '') : String(d.customer_name || '');
-                                      const strPppoe = (typeof d.pppoe_user === 'object' && d.pppoe_user !== null) ? String(d.pppoe_user._value || '') : String(d.pppoe_user || '');
-
-                                      const safeSsid = (strSsid && strSsid !== '-' && strSsid !== '[object Object]') ? strSsid.replace(/'/g, "\\'") : '';
-                                      const safeCustName = (strCustName && strCustName !== '-' && strCustName !== '[object Object]') ? strCustName.replace(/'/g, "\\'") : '';
-                                      const safePppoe = (strPppoe && strPppoe !== '-' && strPppoe !== '[object Object]') ? strPppoe.replace(/'/g, "\\'") : '';
-                                      const hasSsid = (strSsid && strSsid !== '-' && strSsid !== '[object Object]');
-                                    %>
-                                    <% if (hasSsid) { %>
-                                        <div style="font-weight:600; font-size:11px; color:var(--text); max-width:115px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="Klik untuk ubah SSID / Password WiFi (<%= strSsid %>)">
-                                            <a href="javascript:void(0)" onclick="openWifiModal('<%= d.id %>', '<%= safeSsid %>', '<%= d.sn %>', '<%= safeCustName %>', '<%= safePppoe %>')" style="color:inherit; text-decoration:none; display:inline-flex; align-items:center; gap:3px;">
-                                                <i class="bi bi-wifi text-primary"></i>
-                                                <span><%= strSsid %></span>
-                                                <i class="bi bi-pencil-square text-primary" style="font-size:10px; margin-left:2px;" title="Ubah Wi-Fi"></i>
-                                            </a>
-                                        </div>
-                                        <% if (d.connected_clients !== null && d.connected_clients !== undefined) { %>
-                                            <span style="font-size:10px; color:var(--muted);"><i class="bi bi-people me-1"></i><%= d.connected_clients %> klien</span>
-                                        <% } %>
-                                    <% } else { %>
-                                        <button type="button" class="btn btn-g btn-sm" style="padding:2px 6px; font-size:10px; font-weight:600;" onclick="openWifiModal('<%= d.id %>', '', '<%= d.sn %>', '<%= safeCustName %>', '<%= safePppoe %>')" title="Atur SSID & Password">
-                                            <i class="bi bi-wifi me-1"></i>Set Wi-Fi
-                                        </button>
-                                    <% } %>
-                                </td>
-                                <td>
-                                    <% 
-                                      let rxText = d.rx_power;
-                                      let isLos = (rxText === 'LOS' || rxText === '0' || rxText === '0.00');
-                                      const rxNum = parseFloat(rxText);
-                                      let rxColor = 'var(--text)';
-                                      let rxIcon = 'bi-reception-4';
-                                      if (!isLos && !isNaN(rxNum)) {
-                                        if (rxNum >= -24 && rxNum <= -13) {
-                                          rxColor = '#10b981'; // Bagus (Hijau)
-                                          rxIcon = 'bi-reception-4';
-                                        } else if (rxNum < -24 && rxNum >= -27) {
-                                          rxColor = '#f59e0b'; // Sedang / Waspada (Kuning/Orange)
-                                          rxIcon = 'bi-reception-2';
-                                        } else {
-                                          rxColor = '#ef4444'; // Buruk / Kritis (Merah)
-                                          rxIcon = 'bi-reception-1';
-                                        }
-                                      }
-                                    %>
-                                    <% if (isLos) { %>
-                                        <span class="badge" style="background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); font-weight:700; font-size:10px; padding:2px 5px;">
-                                            <i class="bi bi-exclamation-triangle me-1"></i>LOS
-                                        </span>
-                                    <% } else if (rxText && rxText !== '-') { %>
-                                        <span style="font-weight:700; font-size:11px; white-space:nowrap; color:<%= rxColor %>;">
-                                            <i class="bi <%= rxIcon %> me-1"></i><%= rxText %> dBm
-                                        </span>
-                                    <% } else { %>
-                                        <span class="text-muted" style="font-size:11px;">-</span>
-                                    <% } %>
-                                </td>
-                                <td>
-                                    <span style="font-size:11px; color:var(--muted); white-space:nowrap;"><%= d.uptime || '-' %></span>
-                                </td>
-                                <td style="text-align: center;">
                                     <span class="status-badge <%= d.isOnline ? 'status-up' : 'status-down' %>">
-                                        <%= d.isOnline ? 'ON' : 'OFF' %>
+                                        <%= d.isOnline ? 'Online' : 'Offline' %>
                                     </span>
                                 </td>
-                                <td><span class="acs-server-tag"><%= d.acs_server_name %></span></td>
-                                <td style="text-align: center;">
-                                    <div style="display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">
-                                        <button class="btn-action" onclick="refreshDevice('<%= d.id %>')" title="Summon / Refresh Device"><i class="fas fa-sync"></i></button>
+                                <td>
+                                    <div style="display:flex; align-items:center; gap:8px;">
+                                        <button class="btn-action" onclick="refreshDevice('<%= d.id %>')" title="Refresh Device"><i class="fas fa-sync"></i></button>
                                         <button class="btn-action" onclick="openAddWanModal('<%= d.id %>', '<%= d.acs_server_id || selectedAcsId %>', '<%= d.sn %>', '<%= d.manufacturer || "" %>', '<%= d.model || "" %>')" title="Add WAN All-in-One"><i class="fas fa-network-wired"></i></button>
-                                        <a href="/admin/acs/device/<%= encodeURIComponent(d.id) %>?acsId=<%= d.acs_server_id || selectedAcsId %>" class="btn-action" title="Detail Perangkat"><i class="fas fa-eye"></i></a>
                                         <button class="btn-action danger" onclick="deleteDevice('<%= d.id %>', '<%= d.acs_server_id || selectedAcsId %>')" title="Hapus Perangkat"><i class="fas fa-trash"></i></button>
                                     </div>
                                 </td>
                             </tr>
                             <% }); %>
-                            <tr id="emptyFilterRow" style="display:none;">
-                                <td colspan="11" class="text-center text-muted" style="padding: 28px;">
-                                    <i class="bi bi-check-circle" style="font-size: 26px; display:block; margin-bottom: 6px; color:#10B981;"></i>
-                                    Tidak ada perangkat pada filter ini.
-                                </td>
-                            </tr>
                         </tbody>
                     </table>
-                </div>
-
-                <!-- Pagination Bar -->
-                <div id="acsPaginationBar" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:14px; padding:10px 4px; border-top:1px solid var(--border); font-size:12px; color:var(--muted);">
-                    <div id="acsPageInfo">Menampilkan 0 perangkat</div>
-                    <div id="acsPageControls" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;"></div>
                 </div>
             </div>
 
@@ -435,181 +257,6 @@
             &copy; <%= new Date().getFullYear() %> <%= (typeof settings !== 'undefined' ? settings.company_header : 'ALIJAYA NET') %> - GenieACS Pro
         </footer>
     </div>
-</div>
-
-<!-- Modal Migrasi URL Server ACS (Built-in ACS) -->
-<div class="mo" id="migrateAcsUrlModal">
-  <div class="mb" style="max-width:680px">
-    <div class="mh">
-      <span class="mt"><i class="bi bi-arrow-left-right text-primary me-2"></i>Migrasi URL Server ACS (Built-in TR-069)</span>
-      <button class="mc" onclick="closeModal('migrateAcsUrlModal')">&times;</button>
-    </div>
-    <div class="mbody" style="max-height:78vh; overflow-y:auto;">
-      <div style="background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.32); color:#f59e0b; padding:12px 14px; border-radius:12px; font-size:12px; margin-bottom:16px; line-height:1.5;">
-        <i class="bi bi-exclamation-triangle-fill me-1"></i>
-        <strong>Penting:</strong> Pastikan URL server ACS tujuan sudah aktif dan dapat diakses oleh ONU. Sangat disarankan <strong>tes 1–2 ONU dulu (Pilih Manual)</strong> sebelum menjalankan migrasi ke <strong>Semua ONU</strong>.
-      </div>
-
-      <form id="migrateAcsUrlForm" onsubmit="submitMigrateAcsUrl(event)">
-        <div class="fg" style="margin-bottom:14px;">
-          <label class="fl">Target Perangkat ONU (Built-in ACS)</label>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-            <label style="display:flex; align-items:center; gap:8px; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--sub-bg); cursor:pointer; font-size:12px; font-weight:600;">
-              <input type="radio" name="migrateTargetMode" id="migrateModeSelected" value="selected" onchange="updateMigrateModeUI()">
-              <span>Pilih Manual (<strong id="migrateSelectedBadge">0</strong> ONU terpilih)</span>
-            </label>
-            <label style="display:flex; align-items:center; gap:8px; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--sub-bg); cursor:pointer; font-size:12px; font-weight:600;">
-              <input type="radio" name="migrateTargetMode" id="migrateModeAll" value="all" onchange="updateMigrateModeUI()">
-              <span>Semua ONU Built-in ACS</span>
-            </label>
-          </div>
-        </div>
-
-        <div class="fg" style="margin-bottom:14px;">
-          <label class="fl">URL Server ACS Baru <span style="color:#ef4444">*</span></label>
-          <input type="url" id="migrateNewUrl" class="fc" required placeholder="Contoh: http://192.168.8.8:7547 atau http://ip-server-baru:3001/acs">
-          <div style="font-size:11px; color:var(--muted); margin-top:4px;">
-            Otomatis menyesuaikan model <code>InternetGatewayDevice.ManagementServer.URL</code> (TR-098) &amp; <code>Device.ManagementServer.URL</code> (TR-181).
-          </div>
-        </div>
-
-        <div style="background:var(--sub-bg); border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:14px;">
-          <div style="font-size:12px; font-weight:700; color:var(--text); margin-bottom:10px;">
-            <i class="bi bi-sliders me-1"></i>Pengaturan Tambahan (Opsional — kosongkan jika tidak diubah)
-          </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
-            <div class="fg" style="margin:0;">
-              <label class="fl" style="font-size:11px;">ACS Username</label>
-              <input type="text" id="migrateUsername" class="fc" placeholder="(tetap)">
-            </div>
-            <div class="fg" style="margin:0;">
-              <label class="fl" style="font-size:11px;">ACS Password</label>
-              <input type="text" id="migratePassword" class="fc" placeholder="(tetap)">
-            </div>
-            <div class="fg" style="margin:0;">
-              <label class="fl" style="font-size:11px;">Inform Interval (detik)</label>
-              <input type="number" id="migrateInterval" class="fc" min="30" max="86400" placeholder="cth: 300">
-            </div>
-          </div>
-        </div>
-
-        <div id="migrateAllConfirmBox" style="display:none; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.35); border-radius:12px; padding:12px 14px; margin-bottom:14px;">
-          <label class="fl" style="color:#fca5a5; margin-bottom:6px;">
-            <i class="bi bi-shield-exclamation me-1"></i>Konfirmasi Migrasi Massal Semua ONU — ketik <code>MIGRASI</code>:
-          </label>
-          <input type="text" id="migrateConfirmText" class="fc" placeholder="Ketik MIGRASI untuk konfirmasi">
-        </div>
-
-        <div style="display:flex; justify-content:flex-end; gap:8px; margin-bottom:18px;">
-          <button type="button" class="btn btn-g" onclick="closeModal('migrateAcsUrlModal')">Tutup</button>
-          <button type="submit" id="btnSubmitMigrateUrl" class="btn btn-p">
-            <i class="bi bi-send-check me-1"></i>Kirim Perintah Ubah URL
-          </button>
-        </div>
-      </form>
-
-      <!-- Live Migration Status Tracker -->
-      <div style="border-top:1px solid var(--border); padding-top:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-          <div style="font-size:13px; font-weight:700; color:var(--text);">
-            <i class="bi bi-activity me-1 text-primary"></i>Status Antrean Migrasi URL
-          </div>
-          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-            <span class="badge" style="background:rgba(245,158,11,0.16); color:#f59e0b; padding:4px 8px; border-radius:8px; font-size:11px;">Pending: <strong id="migStatPending">0</strong></span>
-            <span class="badge" style="background:rgba(16,185,129,0.16); color:#10b981; padding:4px 8px; border-radius:8px; font-size:11px;">Berhasil: <strong id="migStatDone">0</strong></span>
-            <span class="badge" style="background:rgba(239,68,68,0.16); color:#ef4444; padding:4px 8px; border-radius:8px; font-size:11px;">Gagal: <strong id="migStatFailed">0</strong></span>
-            <button type="button" class="btn btn-g btn-sm" onclick="loadMigrateUrlStatus()" title="Refresh Status"><i class="bi bi-arrow-clockwise"></i></button>
-            <button type="button" class="btn btn-d btn-sm" onclick="cancelPendingMigrations()" title="Batalkan semua antrean pending" style="background:var(--danger);"><i class="bi bi-x-circle"></i> Batal Pending</button>
-          </div>
-        </div>
-        <div style="max-height:210px; overflow-y:auto; border:1px solid var(--border); border-radius:10px;">
-          <table style="width:100%; font-size:11.5px;">
-            <thead>
-              <tr>
-                <th>SN / Device</th>
-                <th>URL Tujuan</th>
-                <th>Status</th>
-                <th>Waktu</th>
-              </tr>
-            </thead>
-            <tbody id="migrateStatusBody">
-              <tr><td colspan="4" style="text-align:center; color:var(--muted); padding:16px;">Belum ada riwayat migrasi URL.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Modal Kelola Wi-Fi ONU (SSID & Password Terpisah) -->
-<div class="mo" id="wifiModal">
-  <div class="mb" style="max-width:480px">
-    <div class="mh">
-      <span class="mt"><i class="bi bi-wifi text-primary me-2"></i>Kelola Wi-Fi ONU</span>
-      <button class="mc" onclick="closeModal('wifiModal')">&times;</button>
-    </div>
-    <div class="mbody">
-      <div style="background:var(--sub-bg); padding:10px 14px; border-radius:10px; margin-bottom:15px; border:1px solid var(--border); font-size:12px;">
-        <div style="display:flex; justify-content:space-between; margin-bottom:3px;">
-          <span style="color:var(--muted)">Pelanggan:</span>
-          <strong id="modalWifiCustomer" style="color:var(--text);">-</strong>
-        </div>
-        <div style="display:flex; justify-content:space-between; margin-bottom:3px;">
-          <span style="color:var(--muted)">PPPoE User:</span>
-          <code id="modalWifiPppoe" style="color:var(--primary); font-weight:700;">-</code>
-        </div>
-        <div style="display:flex; justify-content:space-between;">
-          <span style="color:var(--muted)">SN / Device ID:</span>
-          <span id="modalWifiDeviceSn" style="font-family:monospace; font-size:11px; color:var(--muted);">-</span>
-        </div>
-      </div>
-
-      <input type="hidden" id="modalWifiDeviceId">
-      <input type="hidden" id="modalWifiPppoeUser">
-
-      <!-- Form 1: Ubah Nama WiFi (SSID) -->
-      <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:14px;">
-        <label style="display:block; font-size:12px; font-weight:700; margin-bottom:6px; color:var(--text);">
-          <i class="bi bi-broadcast text-primary me-1"></i>Nama Wi-Fi (SSID)
-        </label>
-        <div style="display:flex; gap:8px;">
-          <input type="text" id="modalWifiSsid" class="fc" placeholder="Nama WiFi (SSID) baru..." style="flex:1; font-size:13px;">
-          <button type="button" id="btnSaveSsid" class="btn btn-p" onclick="submitChangeSsid()" style="font-size:12px; padding:8px 14px; white-space:nowrap;">
-            <span class="btn-text"><i class="bi bi-check-lg me-1"></i>Simpan SSID</span>
-            <span class="btn-loader" style="display:none;"><i class="fas fa-spinner fa-spin"></i></span>
-          </button>
-        </div>
-        <div style="font-size:11px; color:var(--muted); margin-top:5px;">
-          Minimal 2 karakter. Klik "Simpan SSID" untuk mengirim nama WiFi baru ke modem.
-        </div>
-      </div>
-
-      <!-- Form 2: Ubah Sandi WiFi (Password) -->
-      <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:16px;">
-        <label style="display:block; font-size:12px; font-weight:700; margin-bottom:6px; color:var(--text);">
-          <i class="bi bi-key-fill text-warning me-1"></i>Sandi Wi-Fi (Password)
-        </label>
-        <div style="display:flex; gap:8px;">
-          <div style="position:relative; flex:1;">
-            <input type="password" id="modalWifiPassword" class="fc" placeholder="Sandi baru (min 8 karakter)..." style="width:100%; font-size:13px; padding-right:34px;">
-            <i class="bi bi-eye" id="toggleWifiPass" onclick="toggleWifiPassVisibility()" style="position:absolute; right:10px; top:50%; transform:translateY(-50%); cursor:pointer; color:var(--muted); font-size:14px;"></i>
-          </div>
-          <button type="button" id="btnSavePassword" class="btn btn-s" onclick="submitChangePassword()" style="font-size:12px; padding:8px 14px; white-space:nowrap; background:#10b981; color:white;">
-            <span class="btn-text"><i class="bi bi-check-lg me-1"></i>Simpan Sandi</span>
-            <span class="btn-loader" style="display:none;"><i class="fas fa-spinner fa-spin"></i></span>
-          </button>
-        </div>
-        <div style="font-size:11px; color:var(--muted); margin-top:5px;">
-          Minimal 8 karakter WPA2/WPA3. Klik "Simpan Sandi" untuk memperbarui password di modem.
-        </div>
-      </div>
-
-      <div style="display:flex; justify-content:flex-end;">
-        <button type="button" class="btn btn-g" onclick="closeModal('wifiModal')" style="font-size:12px; padding:8px 16px;">Tutup</button>
-      </div>
-    </div>
-  </div>
 </div>
 
 <!-- Unified Add WAN All-in-One Modal -->
@@ -750,7 +397,7 @@
             </div>
 
             <label class="fl" style="margin-bottom: 8px;">Pilih WLAN (SSID) yang akan di-bind:</label>
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 10px;">
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;">
                 <label class="bind-tag active" id="lblWlan1">
                     <input type="checkbox" name="wlanSsids" value="SSID1" checked style="display: none;" onchange="syncTagClass(this, 'lblWlan1')"> SSID 1
                 </label>
@@ -762,9 +409,6 @@
                 </label>
                 <label class="bind-tag" id="lblWlan4">
                     <input type="checkbox" name="wlanSsids" value="SSID4" style="display: none;" onchange="syncTagClass(this, 'lblWlan4')"> SSID 4
-                </label>
-                <label class="bind-tag" id="lblWlan5">
-                    <input type="checkbox" name="wlanSsids" value="SSID5" style="display: none;" onchange="syncTagClass(this, 'lblWlan5')"> SSID 5 (5G)
                 </label>
             </div>
         </div>
@@ -1183,10 +827,10 @@ async function openAddWanModal(deviceId, acsId, sn, manufacturer, model) {
     });
     
     // Reset SSID labels to original text first
-    for (let i = 1; i <= 5; i++) {
+    for (let i = 1; i <= 4; i++) {
         const lbl = document.getElementById(`lblWlan${i}`);
         if (lbl) {
-            lbl.innerHTML = `<input type="checkbox" name="wlanSsids" value="SSID${i}" ${i === 1 ? 'checked' : ''} style="display: none;" onchange="syncTagClass(this, 'lblWlan${i}')"> SSID ${i}${i === 5 ? ' (5G)' : ''}`;
+            lbl.innerHTML = `<input type="checkbox" name="wlanSsids" value="SSID${i}" ${i === 1 ? 'checked' : ''} style="display: none;" onchange="syncTagClass(this, 'lblWlan${i}')"> SSID ${i}`;
             if (i === 1) lbl.classList.add('active');
             else lbl.classList.remove('active');
         }
@@ -1204,10 +848,8 @@ async function openAddWanModal(deviceId, acsId, sn, manufacturer, model) {
             d.bands.forEach(b => {
                 const lbl = document.getElementById(`lblWlan${b.index}`);
                 if (lbl) {
-                    const isChecked = (b.index === '1' || b.index === '5'); // Default SSID 1 & 5 (5G) checked if available
+                    const isChecked = b.index === '1'; // Default SSID 1 is checked
                     lbl.innerHTML = `<input type="checkbox" name="wlanSsids" value="SSID${b.index}" ${isChecked ? 'checked' : ''} style="display: none;" onchange="syncTagClass(this, 'lblWlan${b.index}')"> SSID ${b.index}: ${b.ssid}`;
-                    if (isChecked) lbl.classList.add('active');
-                    else lbl.classList.remove('active');
                 }
             });
         }
@@ -1385,440 +1027,6 @@ async function deleteDevice(deviceId, acsId) {
         alert('Gagal menghapus perangkat: ' + err.message);
     }
 }
-
-function openWifiModal(deviceId, currentSsid, sn, customerName, pppoeUser) {
-    document.getElementById('modalWifiDeviceId').value = deviceId || '';
-    document.getElementById('modalWifiPppoeUser').value = pppoeUser || '';
-    document.getElementById('modalWifiSsid').value = currentSsid || '';
-    document.getElementById('modalWifiPassword').value = '';
-    
-    document.getElementById('modalWifiCustomer').textContent = customerName || '-';
-    document.getElementById('modalWifiPppoe').textContent = pppoeUser || '-';
-    document.getElementById('modalWifiDeviceSn').textContent = sn || deviceId || '-';
-
-    openModal('wifiModal');
-}
-
-function toggleWifiPassVisibility() {
-    const input = document.getElementById('modalWifiPassword');
-    const icon = document.getElementById('toggleWifiPass');
-    if (input.type === 'password') {
-        input.type = 'text';
-        icon.classList.remove('bi-eye');
-        icon.classList.add('bi-eye-slash');
-    } else {
-        input.type = 'password';
-        icon.classList.remove('bi-eye-slash');
-        icon.classList.add('bi-eye');
-    }
-}
-
-async function submitChangeSsid() {
-    const deviceId = document.getElementById('modalWifiDeviceId').value;
-    const pppoeUser = document.getElementById('modalWifiPppoeUser').value;
-    const ssid = document.getElementById('modalWifiSsid').value.trim();
-
-    if (!ssid || ssid.length < 2) {
-        alert('Nama WiFi (SSID) minimal 2 karakter.');
-        return;
-    }
-
-    const btn = document.getElementById('btnSaveSsid');
-    const txt = btn.querySelector('.btn-text');
-    const ldr = btn.querySelector('.btn-loader');
-
-    btn.disabled = true;
-    txt.style.display = 'none';
-    ldr.style.display = 'inline-block';
-
-    try {
-        const token = pppoeUser || deviceId;
-        const res = await fetch('/admin/acs/api/device/' + encodeURIComponent(token) + '/ssid', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ssid })
-        });
-        const data = await res.json();
-        if (data.success) {
-            alert(data.message || 'Nama WiFi (SSID) berhasil diperbarui di perangkat!');
-            location.reload();
-        } else {
-            alert(data.message || 'Gagal mengubah SSID.');
-        }
-    } catch (e) {
-        alert('Error: ' + e.message);
-    } finally {
-        btn.disabled = false;
-        txt.style.display = 'inline-block';
-        ldr.style.display = 'none';
-    }
-}
-
-async function submitChangePassword() {
-    const deviceId = document.getElementById('modalWifiDeviceId').value;
-    const pppoeUser = document.getElementById('modalWifiPppoeUser').value;
-    const password = document.getElementById('modalWifiPassword').value.trim();
-
-    if (!password || password.length < 8) {
-        alert('Sandi WiFi minimal 8 karakter.');
-        return;
-    }
-
-    const btn = document.getElementById('btnSavePassword');
-    const txt = btn.querySelector('.btn-text');
-    const ldr = btn.querySelector('.btn-loader');
-
-    btn.disabled = true;
-    txt.style.display = 'none';
-    ldr.style.display = 'inline-block';
-
-    try {
-        const token = pppoeUser || deviceId;
-        const res = await fetch('/admin/acs/api/device/' + encodeURIComponent(token) + '/password', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ password })
-        });
-        const data = await res.json();
-        if (data.success) {
-            alert(data.message || 'Sandi WiFi berhasil diperbarui di perangkat!');
-            document.getElementById('modalWifiPassword').value = '';
-        } else {
-            alert(data.message || 'Gagal mengubah sandi WiFi.');
-        }
-    } catch (e) {
-        alert('Error: ' + e.message);
-    } finally {
-        btn.disabled = false;
-        txt.style.display = 'inline-block';
-        ldr.style.display = 'none';
-    }
-}
-
-function openMigrateAcsUrlModal(defaultMode) {
-    const selected = getSelectedDevices().filter(d => !d.acsId || String(d.acsId) === 'builtin' || String(d.acsId) === 'all');
-    document.getElementById('migrateSelectedBadge').textContent = selected.length;
-    const mode = (defaultMode === 'selected' && selected.length > 0) ? 'selected' : (defaultMode === 'selected' ? 'selected' : 'all');
-    document.getElementById('migrateModeSelected').checked = (mode === 'selected');
-    document.getElementById('migrateModeAll').checked = (mode === 'all');
-    document.getElementById('migrateConfirmText').value = '';
-    updateMigrateModeUI();
-    openModal('migrateAcsUrlModal');
-    loadMigrateUrlStatus();
-}
-
-function updateMigrateModeUI() {
-    const isAll = document.getElementById('migrateModeAll').checked;
-    document.getElementById('migrateAllConfirmBox').style.display = isAll ? 'block' : 'none';
-}
-
-async function submitMigrateAcsUrl(e) {
-    e.preventDefault();
-    const targetMode = document.getElementById('migrateModeAll').checked ? 'all' : 'selected';
-    const newUrl = document.getElementById('migrateNewUrl').value.trim();
-    const username = document.getElementById('migrateUsername').value.trim();
-    const password = document.getElementById('migratePassword').value;
-    const periodicInterval = document.getElementById('migrateInterval').value.trim();
-    const confirmText = document.getElementById('migrateConfirmText').value.trim();
-
-    let deviceIds = [];
-    if (targetMode === 'selected') {
-        const selected = getSelectedDevices();
-        if (selected.length === 0) {
-            alert('Belum ada perangkat ONU yang dicentang di tabel. Centang dulu perangkatnya atau pilih mode "Semua ONU Built-in ACS".');
-            return;
-        }
-        deviceIds = selected.map(d => d.id);
-    } else {
-        if (confirmText.toUpperCase() !== 'MIGRASI') {
-            alert('Ketik MIGRASI pada kolom konfirmasi untuk melanjutkan migrasi semua ONU.');
-            document.getElementById('migrateConfirmText').focus();
-            return;
-        }
-    }
-
-    const btn = document.getElementById('btnSubmitMigrateUrl');
-    const origHtml = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Mengirim...';
-
-    try {
-        const res = await fetch('/admin/acs/api/builtin/migrate-url', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                targetMode,
-                deviceIds,
-                newUrl,
-                username,
-                password,
-                periodicInterval: periodicInterval || undefined,
-                confirmText
-            })
-        });
-        const data = await res.json();
-        alert(data.message || (data.success ? 'Antrean migrasi berhasil dibuat.' : 'Gagal membuat antrean migrasi.'));
-        if (data.success) {
-            document.getElementById('migrateConfirmText').value = '';
-            loadMigrateUrlStatus();
-        }
-    } catch (err) {
-        alert('Gagal mengirim perintah migrasi: ' + err.message);
-    } finally {
-        btn.disabled = false;
-        btn.innerHTML = origHtml;
-    }
-}
-
-async function loadMigrateUrlStatus() {
-    try {
-        const res = await fetch('/admin/acs/api/builtin/migrate-url/status?limit=60');
-        const data = await res.json();
-        if (!data.success) return;
-        const s = data.summary || {};
-        document.getElementById('migStatPending').textContent = (s.pending || 0) + (s.in_progress || 0);
-        document.getElementById('migStatDone').textContent = s.completed || 0;
-        document.getElementById('migStatFailed').textContent = s.failed || 0;
-
-        const tbody = document.getElementById('migrateStatusBody');
-        const items = data.items || [];
-        if (items.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--muted); padding:16px;">Belum ada riwayat migrasi URL.</td></tr>';
-            return;
-        }
-        tbody.innerHTML = items.map(it => {
-            const st = String(it.status || '').toLowerCase();
-            let badge = '<span style="color:#f59e0b;font-weight:700;">Pending</span>';
-            if (st === 'completed') badge = '<span style="color:#10b981;font-weight:700;">Berhasil</span>';
-            else if (st === 'in_progress') badge = '<span style="color:#38bdf8;font-weight:700;">Diproses</span>';
-            else if (st === 'failed') badge = `<span style="color:#ef4444;font-weight:700;" title="${String(it.error || '').replace(/"/g, '&quot;')}">Gagal</span>`;
-            const errNote = it.error ? `<div style="font-size:10px;color:#fca5a5;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${String(it.error).replace(/"/g, '&quot;')}">${it.error}</div>` : '';
-            return `<tr>
-                <td><div style="font-weight:700;">${it.serial_number}</div><div style="font-size:10px;color:var(--muted);">${it.model} (${it.data_model})</div></td>
-                <td><code style="font-size:10.5px;word-break:break-all;">${it.target_url}</code></td>
-                <td>${badge}${errNote}</td>
-                <td style="font-size:10.5px;color:var(--muted);white-space:nowrap;">${it.updated_at || it.created_at || '-'}</td>
-            </tr>`;
-        }).join('');
-    } catch (e) {
-        console.warn('loadMigrateUrlStatus error:', e);
-    }
-}
-
-async function cancelPendingMigrations() {
-    if (!confirm('Batalkan semua antrean migrasi URL ACS yang masih Pending?')) return;
-    try {
-        const res = await fetch('/admin/acs/api/builtin/migrate-url/cancel-pending', { method: 'POST' });
-        const data = await res.json();
-        alert(data.message || 'Selesai.');
-        loadMigrateUrlStatus();
-    } catch (e) {
-        alert('Gagal membatalkan antrean: ' + e.message);
-    }
-}
-
-let currentCardFilter = 'all';
-let acsCurrentPage = 1;
-let acsSortKey = '';
-let acsSortDir = 'asc';
-let acsSearchTimer = null;
-
-function initAcsTableEnhancements() {
-    const rows = Array.from(document.querySelectorAll('tr.acs-device-row'));
-    const modelSel = document.getElementById('acsModelFilter');
-    if (modelSel && rows.length > 0) {
-        const models = Array.from(new Set(rows.map(r => r.getAttribute('data-model') || '').filter(Boolean))).sort((a, b) => a.localeCompare(b));
-        models.forEach(m => {
-            const opt = document.createElement('option');
-            opt.value = m;
-            opt.textContent = m;
-            modelSel.appendChild(opt);
-        });
-    }
-    applyAcsTableView(true);
-}
-
-function onAcsLiveSearch() {
-    clearTimeout(acsSearchTimer);
-    acsSearchTimer = setTimeout(() => applyAcsTableView(true), 150);
-}
-
-function sortAcsTable(key) {
-    if (acsSortKey === key) {
-        acsSortDir = acsSortDir === 'asc' ? 'desc' : 'asc';
-    } else {
-        acsSortKey = key;
-        // default: RX worst first (-999 -> -20 -> 999), Status offline first (0 -> 1), Name A-Z
-        acsSortDir = 'asc';
-    }
-
-    ['name', 'rx', 'status'].forEach(k => {
-        const icon = document.getElementById('sort-icon-' + k);
-        if (!icon) return;
-        if (k === acsSortKey) {
-            icon.className = acsSortDir === 'asc' ? 'bi bi-arrow-up' : 'bi bi-arrow-down';
-            icon.style.opacity = '1';
-            icon.style.color = 'var(--primary)';
-        } else {
-            icon.className = 'bi bi-arrow-down-up';
-            icon.style.opacity = '0.55';
-            icon.style.color = '';
-        }
-    });
-
-    const tbody = document.querySelector('#tab-devices tbody');
-    if (tbody) {
-        const rows = Array.from(tbody.querySelectorAll('tr.acs-device-row'));
-        const emptyRow = document.getElementById('emptyFilterRow');
-        const mult = acsSortDir === 'asc' ? 1 : -1;
-        rows.sort((a, b) => {
-            if (acsSortKey === 'rx') {
-                return (parseFloat(a.getAttribute('data-rx')) - parseFloat(b.getAttribute('data-rx'))) * mult;
-            }
-            if (acsSortKey === 'status') {
-                return (parseInt(a.getAttribute('data-online'), 10) - parseInt(b.getAttribute('data-online'), 10)) * mult;
-            }
-            const nameA = (a.querySelector('.device-link')?.textContent || '').trim().toLowerCase();
-            const nameB = (b.querySelector('.device-link')?.textContent || '').trim().toLowerCase();
-            return nameA.localeCompare(nameB) * mult;
-        });
-        rows.forEach(r => tbody.insertBefore(r, emptyRow || null));
-    }
-
-    applyAcsTableView(true);
-}
-
-function goToAcsPage(page) {
-    acsCurrentPage = page;
-    applyAcsTableView(false);
-}
-
-function applyAcsTableView(resetPage) {
-    if (resetPage) acsCurrentPage = 1;
-    const rows = Array.from(document.querySelectorAll('tr.acs-device-row'));
-    const q = (document.getElementById('acsLiveSearch')?.value || '').trim().toLowerCase();
-    const modelFilter = (document.getElementById('acsModelFilter')?.value || '').trim();
-    const pageSizeVal = document.getElementById('acsPageSize')?.value || '50';
-    const pageSize = pageSizeVal === 'all' ? rows.length || 999999 : (parseInt(pageSizeVal, 10) || 50);
-
-    const matched = [];
-    rows.forEach(row => {
-        const isOnline = row.getAttribute('data-online') === '1';
-        const isHighRx = row.getAttribute('data-high-rx') === '1';
-        const hay = row.getAttribute('data-search') || '';
-        const model = row.getAttribute('data-model') || '';
-
-        let show = true;
-        if (currentCardFilter === 'online') show = isOnline;
-        else if (currentCardFilter === 'offline') show = !isOnline;
-        else if (currentCardFilter === 'high_rx') show = isHighRx;
-        if (show && modelFilter) show = (model === modelFilter);
-        if (show && q) show = hay.includes(q);
-
-        if (show) matched.push(row);
-        else {
-            row.style.display = 'none';
-            const cb = row.querySelector('.device-checkbox');
-            if (cb && cb.checked) cb.checked = false;
-        }
-    });
-
-    const totalMatched = matched.length;
-    const totalPages = Math.max(1, Math.ceil(totalMatched / pageSize));
-    if (acsCurrentPage > totalPages) acsCurrentPage = totalPages;
-    if (acsCurrentPage < 1) acsCurrentPage = 1;
-
-    const startIdx = (acsCurrentPage - 1) * pageSize;
-    const endIdx = Math.min(totalMatched, startIdx + pageSize);
-
-    matched.forEach((row, idx) => {
-        const inPage = (idx >= startIdx && idx < endIdx);
-        row.style.display = inPage ? '' : 'none';
-        if (!inPage) {
-            const cb = row.querySelector('.device-checkbox');
-            if (cb && cb.checked) cb.checked = false;
-        }
-    });
-
-    const selectAll = document.getElementById('selectAllDevices');
-    if (selectAll) selectAll.checked = false;
-    if (typeof updateBulkPanel === 'function') updateBulkPanel();
-
-    const emptyRow = document.getElementById('emptyFilterRow');
-    if (emptyRow) emptyRow.style.display = (rows.length > 0 && totalMatched === 0) ? '' : 'none';
-
-    const pageInfo = document.getElementById('acsPageInfo');
-    if (pageInfo) {
-        if (rows.length === 0) pageInfo.textContent = '0 perangkat';
-        else if (totalMatched === 0) pageInfo.textContent = `0 cocok dari ${rows.length} perangkat`;
-        else pageInfo.textContent = `Menampilkan ${startIdx + 1}–${endIdx} dari ${totalMatched} perangkat` + (totalMatched !== rows.length ? ` (total ${rows.length})` : '');
-    }
-
-    const controls = document.getElementById('acsPageControls');
-    if (controls) {
-        if (totalPages <= 1) {
-            controls.innerHTML = '';
-        } else {
-            let html = `<button type="button" class="btn btn-g btn-sm" ${acsCurrentPage <= 1 ? 'disabled' : ''} onclick="goToAcsPage(${acsCurrentPage - 1})" style="padding:3px 9px;font-size:11px;"><i class="bi bi-chevron-left"></i></button>`;
-            const startP = Math.max(1, acsCurrentPage - 2);
-            const endP = Math.min(totalPages, startP + 4);
-            for (let p = startP; p <= endP; p++) {
-                const isActive = p === acsCurrentPage;
-                html += `<button type="button" class="btn ${isActive ? 'btn-p' : 'btn-g'} btn-sm" onclick="goToAcsPage(${p})" style="padding:3px 10px;font-size:11px;">${p}</button>`;
-            }
-            html += `<button type="button" class="btn btn-g btn-sm" ${acsCurrentPage >= totalPages ? 'disabled' : ''} onclick="goToAcsPage(${acsCurrentPage + 1})" style="padding:3px 9px;font-size:11px;"><i class="bi bi-chevron-right"></i></button>`;
-            controls.innerHTML = html;
-        }
-    }
-
-    const banner = document.getElementById('cardFilterBanner');
-    const label = document.getElementById('cardFilterLabel');
-    if (banner && label) {
-        if (currentCardFilter === 'all') {
-            banner.style.display = 'none';
-        } else {
-            banner.style.display = 'flex';
-            const titles = {
-                online: `Filter aktif: Perangkat Online (${totalMatched} perangkat)`,
-                offline: `Filter aktif: Perangkat Offline (${totalMatched} perangkat)`,
-                high_rx: `Filter aktif: Redaman Tinggi / LOS (< -24 dBm) (${totalMatched} perangkat)`
-            };
-            label.innerHTML = '<i class="bi bi-funnel-fill me-1"></i> ' + (titles[currentCardFilter] || '');
-            if (currentCardFilter === 'offline') {
-                banner.style.background = 'rgba(239,68,68,0.1)';
-                banner.style.borderColor = 'rgba(239,68,68,0.3)';
-            } else if (currentCardFilter === 'online') {
-                banner.style.background = 'rgba(16,185,129,0.1)';
-                banner.style.borderColor = 'rgba(16,185,129,0.3)';
-            } else {
-                banner.style.background = 'rgba(245,158,11,0.1)';
-                banner.style.borderColor = 'rgba(245,158,11,0.3)';
-            }
-        }
-    }
-}
-
-function filterDevicesByCard(mode) {
-    currentCardFilter = mode || 'all';
-
-    const devicesTabBtn = document.querySelector('.tab-bar button');
-    const devicesPane = document.getElementById('tab-devices');
-    if (devicesPane && !devicesPane.classList.contains('active') && devicesTabBtn) {
-        switchTab('devices', devicesTabBtn);
-    }
-
-    document.querySelectorAll('.stats-grid .stat-card').forEach(el => el.classList.remove('active-filter'));
-    const activeCard = document.getElementById('card-filter-' + currentCardFilter);
-    if (activeCard) activeCard.classList.add('active-filter');
-
-    applyAcsTableView(true);
-
-    if (currentCardFilter !== 'all' && devicesPane) {
-        devicesPane.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-}
-
-window.addEventListener('DOMContentLoaded', initAcsTableEnhancements);
 
 </script>
 </body>

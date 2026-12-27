@@ -45,7 +45,7 @@ function formatGatewayError(gatewayName, error) {
  */
 function getFallbackEmail(phone) {
   const digits = String(phone || '').replace(/\D/g, '');
-  return `cust${digits || '08123456789'}@alijaya.net`;
+  return `cust${digits || '08977345640'}@hendri.net`;
 }
 
 /**
@@ -397,53 +397,36 @@ async function createDuitkuTransaction(invoice, customer, method = 'duitku', app
   }
 }
 
-function timingSafeStringEqual(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string') return false;
-  const bufA = Buffer.from(a.trim().toLowerCase(), 'utf8');
-  const bufB = Buffer.from(b.trim().toLowerCase(), 'utf8');
-  if (bufA.length === 0 || bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
-}
-
 /**
  * Verifikasi Webhook Signature (Tripay)
  */
 function verifyTripayWebhook(jsonBody, signature, privateKey) {
-  const key = String(privateKey || '').trim();
-  const sig = String(signature || '').trim();
-  if (!key || !sig || typeof jsonBody !== 'string') return false;
-  const callbackSignature = crypto.createHmac('sha256', key)
+  const callbackSignature = crypto.createHmac('sha256', privateKey)
     .update(jsonBody)
     .digest('hex');
-  return timingSafeStringEqual(callbackSignature, sig);
+  return callbackSignature === signature;
 }
 
 /**
  * Verifikasi Webhook Signature (Midtrans)
  */
 function verifyMidtransWebhook(body, serverKey) {
-  const key = String(serverKey || '').trim();
-  if (!key || !body || typeof body !== 'object') return false;
   const { order_id, status_code, gross_amount, signature_key } = body;
-  if (!order_id || status_code === undefined || gross_amount === undefined || !signature_key) return false;
   const hash = crypto.createHash('sha512')
-    .update(String(order_id) + String(status_code) + String(gross_amount) + key)
+    .update(order_id + status_code + gross_amount + serverKey)
     .digest('hex');
-  return timingSafeStringEqual(hash, String(signature_key));
+  return hash === signature_key;
 }
 
 /**
  * Verifikasi Webhook Signature (Duitku)
  */
 function verifyDuitkuWebhook(body, apiKey) {
-  const key = String(apiKey || '').trim();
-  if (!key || !body || typeof body !== 'object') return false;
   const { merchantCode, amount, merchantOrderId, signature } = body;
-  if (!merchantCode || amount === undefined || !merchantOrderId || !signature) return false;
   const hash = crypto.createHash('md5')
-    .update(String(merchantCode) + String(amount) + String(merchantOrderId) + key)
+    .update(merchantCode + amount + merchantOrderId + apiKey)
     .digest('hex');
-  return timingSafeStringEqual(hash, String(signature));
+  return hash === signature;
 }
 
 /**

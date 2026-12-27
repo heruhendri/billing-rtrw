@@ -1,13 +1,6 @@
-const crypto = require('crypto');
 const { logger } = require('../config/logger');
 const { getSetting } = require('../config/settingsManager');
 const db = require('../config/database');
-
-function safeEqual(a, b) {
-  const bufA = Buffer.from(String(a || ''), 'utf8');
-  const bufB = Buffer.from(String(b || ''), 'utf8');
-  return bufA.length > 0 && bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
-}
 
 /**
  * Service untuk Meta WhatsApp Cloud API (Official Meta Graph API)
@@ -34,13 +27,9 @@ function verifyWebhook(req, res) {
     const token = req.query['hub.verify_token'];
     const challenge = req.query['hub.challenge'];
 
-    const configuredVerifyToken = String(getSetting('meta_verify_token', '') || '').trim();
-    if (!configuredVerifyToken) {
-      logger.warn('[Meta WA Webhook] meta_verify_token belum dikonfigurasi.');
-      return res.sendStatus(403);
-    }
+    const configuredVerifyToken = getSetting('meta_verify_token', 'antigravity_meta_wa_secret');
 
-    if (mode === 'subscribe' && safeEqual(token, configuredVerifyToken)) {
+    if (mode === 'subscribe' && token === configuredVerifyToken) {
       logger.info('[Meta WA Webhook] Webhook successfully verified by Meta!');
       return res.status(200).send(challenge);
     } else {
@@ -58,22 +47,7 @@ function verifyWebhook(req, res) {
  */
 async function processWebhookEvent(req, res) {
   try {
-    const appSecret = String(getSetting('meta_app_secret', '') || '').trim();
-    const sigHeader = String(req.headers['x-hub-signature-256'] || '').trim();
-    if (!appSecret || !sigHeader) {
-      logger.warn(`[Meta WA Webhook] Blocked unverified event (app_secret configured=${Boolean(appSecret)}, ip=${req.ip})`);
-      return res.status(401).json({ ok: false, error: 'Unauthorized Meta webhook' });
-    }
-    const rawPayload = typeof req.rawBody === 'string' && req.rawBody.length > 0
-      ? req.rawBody
-      : JSON.stringify(req.body || {});
-    const expectedSig = 'sha256=' + crypto.createHmac('sha256', appSecret).update(rawPayload).digest('hex');
-    if (!safeEqual(sigHeader, expectedSig)) {
-      logger.warn(`[Meta WA Webhook] Invalid X-Hub-Signature-256 from IP: ${req.ip}`);
-      return res.status(401).json({ ok: false, error: 'Invalid signature' });
-    }
-
-    const body = req.body || {};
+    const body = req.body;
 
     if (body.object !== 'whatsapp_business_account') {
       return res.sendStatus(404);

@@ -8,7 +8,7 @@ const { logger } = require('../config/logger');
 const customerSvc = require('./customerService');
 const mikrotikService = require('./mikrotikService');
 const usageSvc = require('./usageService');
-const { getSetting, getCurrentDateInTimezone } = require('../config/settingsManager');
+const { getSetting } = require('../config/settingsManager');
 const db = require('../config/database');
 const qrisUtil = require('../utils/qrisUtil');
 const { formatUnpaidInvoicesSummary } = require('./whatsappService');
@@ -57,17 +57,8 @@ function addMessageVariation(message, index) {
 }
 
 function startCronJobs() {
-  const tz = getSetting('timezone', 'Asia/Jakarta') || 'Asia/Jakarta';
-  const cronOptions = { scheduled: true, timezone: tz };
-  logger.info(`[CRON] Memulai penjadwalan tugas otomatis dengan zona waktu: ${tz}`);
-
-  // Helper agar semua tugas cron otomatis terikat ke zona waktu yang benar (WIB / Asia/Jakarta)
-  const scheduleJob = (pattern, fn) => {
-    return cron.schedule(pattern, fn, cronOptions);
-  };
-
   // 0. Cleanup otomatis pesanan voucher & topup pending yang kadaluarsa setiap 10 menit
-  scheduleJob('*/10 * * * *', () => {
+  cron.schedule('*/10 * * * *', () => {
     try {
       const uniqueCodeService = require('./uniqueCodeService');
       const res = uniqueCodeService.cleanupExpiredPendingOrders();
@@ -79,33 +70,26 @@ function startCronJobs() {
     }
   });
 
-  // 1. Helper Generate Tagihan Otomatis Bulanan (Idempotent & Timezone-Safe)
-  const runMonthlyInvoiceCheck = (triggerLabel) => {
-    const nowTz = getCurrentDateInTimezone();
-    const month = nowTz.getMonth() + 1;
-    const year = nowTz.getFullYear();
+  // 1. Generate Tagihan Otomatis setiap tanggal 1 jam 00:01
+  cron.schedule('1 0 1 * *', () => {
+    const now = new Date();
+    const month = now.getMonth() + 1;
+    const year = now.getFullYear();
+    
+    logger.info(`[CRON] Menjalankan generate tagihan otomatis untuk ${month}/${year}`);
     try {
       const count = billingSvc.generateMonthlyInvoices(month, year);
-      if (count > 0 || triggerLabel === 'Bulanan Tgl 1') {
-        logger.info(`[CRON] (${triggerLabel}) Berhasil generate ${count} tagihan otomatis untuk ${month}/${year}.`);
-      }
+      logger.info(`[CRON] Berhasil generate ${count} tagihan otomatis.`);
     } catch (error) {
-      logger.error(`[CRON] (${triggerLabel}) Gagal generate tagihan otomatis ${month}/${year}: ${error.message}`);
+      logger.error(`[CRON] Gagal generate tagihan otomatis: ${error.message}`);
     }
-  };
-
-  // 1a. Jadwal utama setiap tanggal 1 jam 01:00 WIB (menghindari batas tengah malam 23:59-00:01)
-  scheduleJob('0 1 1 * *', () => runMonthlyInvoiceCheck('Bulanan Tgl 1'));
-
-  // 1b. Safety-net harian jam 01:05 WIB & catch-up saat startup (sebelum isolir jam 02:00)
-  scheduleJob('5 1 * * *', () => runMonthlyInvoiceCheck('Catch-up Harian'));
-  setTimeout(() => runMonthlyInvoiceCheck('Startup Catch-up'), 10000);
+  });
 
   // 2. Isolir Otomatis setiap hari jam 02:00
-  scheduleJob('0 2 * * *', async () => {
-    const now = getCurrentDateInTimezone();
+  cron.schedule('0 2 * * *', async () => {
+    const now = new Date();
     const today = now.getDate();
-    logger.info(`[CRON] Menjalankan pengecekan isolir otomatis harian (Tanggal ${today}, TZ ${tz})`);
+    logger.info(`[CRON] Menjalankan pengecekan isolir otomatis harian (Tanggal ${today})`);
 
     let isolatedCount = 0;
     const BATCH_SIZE = 100;
@@ -165,7 +149,7 @@ function startCronJobs() {
     logger.info(`[CRON] Selesai pengecekan isolir. Total ${isolatedCount} pelanggan baru di-isolir.`);
   });
 
-  scheduleJob('0 9 * * *', async () => {
+  cron.schedule('0 9 * * *', async () => {
     const enabled = getSetting('whatsapp_auto_billing_enabled', false);
     const waEnabled = getSetting('whatsapp_enabled', false);
     const billingEnabled = getSetting('whatsapp_billing_to_customer_enabled', true);
@@ -429,7 +413,7 @@ function startCronJobs() {
   });
 
   // 4. Jam Kalong (Night Speed) Start - Jam 00:00
-  scheduleJob('0 0 * * *', async () => {
+  cron.schedule('0 0 * * *', async () => {
     logger.info('[CRON] Memulai Jam Kalong (Night Speed) - Ganti Profile...');
     try {
       let count = 0;
@@ -469,7 +453,7 @@ function startCronJobs() {
   });
 
   // 5. Jam Kalong (Night Speed) End - Jam 06:00
-  scheduleJob('0 6 * * *', async () => {
+  cron.schedule('0 6 * * *', async () => {
     logger.info('[CRON] Mengakhiri Jam Kalong (Night Speed) - Kembali ke Profile Normal...');
     try {
       let count = 0;
@@ -509,7 +493,7 @@ function startCronJobs() {
   });
 
   // 6. Track Usage Pelanggan (Data Traffic) - Setiap 10 Menit
-  scheduleJob('*/10 * * * *', async () => {
+  cron.schedule('*/10 * * * *', async () => {
     const enabled = getSetting('usage_tracking_enabled', true);
     if (!enabled) return;
 
@@ -567,7 +551,7 @@ function startCronJobs() {
   });
 
   // 7. FUP (Fair Usage Policy) Check - Setiap Jam
-  scheduleJob('0 * * * *', async () => {
+  cron.schedule('0 * * * *', async () => {
     logger.info('[CRON] Mengecek FUP Pelanggan...');
     try {
       const now = new Date();
@@ -618,7 +602,7 @@ function startCronJobs() {
   });
 
   // 8. Auto-Refresh ACS Devices & Sync IPs - Setiap 5 Menit
-  scheduleJob('*/5 * * * *', async () => {
+  cron.schedule('*/5 * * * *', async () => {
     const enabled = getSetting('use_builtin_acs', false) === true || getSetting('use_builtin_acs', false) === 'true';
     if (!enabled) return;
 
@@ -713,74 +697,6 @@ function startCronJobs() {
       logger.info(`[CRON] Selesai sinkronisasi ACS. IP diperbarui: ${ipUpdatedCount}, Connection requests dipicu: ${triggeredCount}`);
     } catch (e) {
       logger.error(`[CRON] Error Auto-Refresh ACS: ${e.message}`);
-    }
-  });
-
-  // 9. Autonomous AI Self-Healing & Network Watchdog (Setiap 30 Menit)
-  scheduleJob('*/30 * * * *', async () => {
-    const isEnabled = getSetting('ai_self_healing_enabled', true) === true || getSetting('ai_self_healing_enabled', true) === 'true';
-    if (!isEnabled) return;
-
-    try {
-      const selfHealingSvc = require('./selfHealingService');
-      const res = await selfHealingSvc.autoRepair('AI Autonomous Watchdog');
-      if (res.stats.anomaliesRepaired > 0) {
-        logger.info(`[CRON-AI-HEAL] Berhasil memperbaiki ${res.stats.anomaliesRepaired} anomali secara otomatis: ${res.repairs.join('; ')}`);
-      }
-    } catch (e) {
-      logger.error(`[CRON-AI-HEAL] Error: ${e.message}`);
-    }
-  });
-
-  // 10. AI Security Watchdog - Deteksi Brute Force MikroTik (Setiap 2 Menit)
-  scheduleJob('*/2 * * * *', async () => {
-    try {
-      const securityWatchdog = require('./securityWatchdogService');
-      await securityWatchdog.scanMikrotikLoginFailures();
-    } catch (e) {
-      logger.error(`[CRON-SECURITY-WATCHDOG] Error: ${e.message}`);
-    }
-  });
-
-  // 11. Smart Outage Watchdog - Deteksi Pemadaman Massal / Kabel Putus (Setiap 3 Menit)
-  scheduleJob('*/3 * * * *', async () => {
-    try {
-      const outageWatchdog = require('./outageWatchdogService');
-      await outageWatchdog.scanNetworkOutages();
-    } catch (e) {
-      logger.error(`[CRON-OUTAGE-WATCHDOG] Error: ${e.message}`);
-    }
-  });
-
-  // 12. Morning Executive Briefing - Laporan Pagi Otomatis (Setiap Hari Pukul 07:30 WIB)
-  scheduleJob('30 7 * * *', async () => {
-    try {
-      const isEnabled = getSetting('morning_briefing_enabled', true);
-      if (isEnabled !== false && isEnabled !== 'false') {
-        const morningBriefing = require('./morningBriefingService');
-        await morningBriefing.sendMorningBriefing();
-      }
-    } catch (e) {
-      logger.error(`[CRON-MORNING-BRIEFING] Error: ${e.message}`);
-    }
-  });
-
-  // 13. Daily Database Maintenance & Pruning (Setiap Hari Pukul 03:30 WIB)
-  scheduleJob('30 3 * * *', () => {
-    try {
-      logger.info('[CRON-DB-MAINTENANCE] Menjalankan pembersihan database harian...');
-      // 1. Bersihkan tasks TR-069 yang sudah selesai/gagal lebih dari 7 hari
-      const deletedTasks = db.prepare("DELETE FROM acs_tasks WHERE status IN ('completed', 'failed') AND created_at < datetime('now', '-7 days')").run();
-      // 2. Bersihkan session TR-069 yang sudah kadaluarsa lebih dari 7 hari
-      let deletedSessions = { changes: 0 };
-      try {
-        deletedSessions = db.prepare("DELETE FROM acs_sessions WHERE updated_at < datetime('now', '-7 days')").run();
-      } catch (_) {}
-      // 3. Truncate SQLite WAL file agar tidak membengkak di disk
-      db.pragma('wal_checkpoint(TRUNCATE)');
-      logger.info(`[CRON-DB-MAINTENANCE] Pembersihan selesai: ${deletedTasks.changes || 0} acs_tasks dihapus, ${deletedSessions.changes || 0} acs_sessions dihapus. WAL truncated.`);
-    } catch (e) {
-      logger.error(`[CRON-DB-MAINTENANCE] Error: ${e.message}`);
     }
   });
 

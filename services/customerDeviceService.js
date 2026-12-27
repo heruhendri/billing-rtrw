@@ -11,159 +11,53 @@ const genieacsApi = require('../config/genieacs');
 const mikrotikService = require('./mikrotikService');
 
 // Helper: Search device across all servers (always get full data)
-
-// Strict client-side query matcher so NBI servers that ignore $or / wildcard queries
-// (e.g. TR-069-RUST) NEVER accidentally return another customer's ONU (response.data[0]).
-function _getPathValues(obj, dottedPath) {
-  const parts = String(dottedPath || '').split('.').filter(Boolean);
-  const out = [];
-  function walk(cur, idx) {
-    if (cur === null || cur === undefined) return;
-    if (idx === parts.length) {
-      if (Array.isArray(cur)) {
-        for (const item of cur) out.push(item);
-      } else if (typeof cur === 'object' && Object.prototype.hasOwnProperty.call(cur, '_value')) {
-        out.push(cur._value);
-      } else {
-        out.push(cur);
-      }
-      return;
-    }
-    const key = parts[idx];
-    if (key === '*') {
-      if (typeof cur === 'object') {
-        for (const k of Object.keys(cur)) {
-          if (k.startsWith('_')) continue;
-          walk(cur[k], idx + 1);
-        }
-      }
-      return;
-    }
-    if (typeof cur === 'object' && Object.prototype.hasOwnProperty.call(cur, key)) {
-      walk(cur[key], idx + 1);
-    }
-  }
-  walk(obj, 0);
-  return out;
-}
-
-function _normMatchVal(v) {
-  return String(v ?? '').trim().toLowerCase();
-}
-
-function _deviceMatchesSingleCond(device, key, expected) {
-  const exp = _normMatchVal(expected);
-  if (!exp) return false;
-  const expNoSep = exp.replace(/[:-]/g, '');
-  const vals = _getPathValues(device, key);
-  for (const v of vals) {
-    const nv = _normMatchVal(v);
-    if (!nv) continue;
-    if (nv === exp) return true;
-    if (key === '_id' || key === '_deviceId._SerialNumber' || key === 'DeviceID.SerialNumber') {
-      if (nv.replace(/[:-]/g, '') === expNoSep) return true;
-    }
-  }
-  return false;
-}
-
-function deviceMatchesQuery(device, query) {
-  if (!device || !query || typeof query !== 'object') return false;
-  if (Array.isArray(query.$or)) {
-    return query.$or.some(sub => deviceMatchesQuery(device, sub));
-  }
-  if (Array.isArray(query.$and)) {
-    return query.$and.every(sub => deviceMatchesQuery(device, sub));
-  }
-  const keys = Object.keys(query);
-  if (keys.length === 0) return false;
-  return keys.every(k => _deviceMatchesSingleCond(device, k, query[k]));
-}
-
-
-// 30s single-flight in-memory device cache per ACS server (cuts lookup from ~8s to <1ms on TR069-RUST)
-const _acsCache = new Map(); // serverId -> { ts, data, inflight }
-const ACS_CACHE_TTL_MS = 30000;
-
-function invalidateAcsCache(serverId = null) {
-  if (serverId !== null && serverId !== undefined) _acsCache.delete(serverId);
-  else _acsCache.clear();
-}
-
-async function getServerDevicesCached(server, instance) {
-  const key = server.id || server.url || 'default';
-  const now = Date.now();
-  const entry = _acsCache.get(key);
-  if (entry && entry.data && (now - entry.ts) < ACS_CACHE_TTL_MS) {
-    return entry.data;
-  }
-  if (entry && entry.inflight) {
-    return entry.inflight;
-  }
-  const inflight = (async () => {
-    try {
-      let resp;
-      try {
-        resp = await instance.get('/devices', { timeout: 8000 });
-      } catch (e) {
-        resp = await instance.get('/api/devices', { timeout: 8000 });
-      }
-      const list = Array.isArray(resp.data) ? resp.data : [];
-      _acsCache.set(key, { ts: Date.now(), data: list, inflight: null });
-      return list;
-    } catch (e) {
-      if (entry && entry.data) {
-        _acsCache.set(key, { ts: entry.ts, data: entry.data, inflight: null });
-        return entry.data;
-      }
-      _acsCache.delete(key);
-      throw e;
-    }
-  })();
-  _acsCache.set(key, { ts: entry ? entry.ts : 0, data: entry ? entry.data : null, inflight });
-  return inflight;
-}
-
 async function searchDeviceAcrossServers(query, fullData = true) {
   try {
     const servers = genieacsApi.getAllACSServers();
+    
     for (const server of servers) {
       try {
         const instance = genieacsApi.createAxiosInstance(server);
-        const list = await getServerDevicesCached(server, instance);
-        const device = list.find(d => deviceMatchesQuery(d, query));
-        if (device) {
+        const params = {
+          query: JSON.stringify(query)
+        };
+        
+        // Only add projection if explicitly requesting minimal data
+        if (!fullData) {
+          params.projection = '_id,_tags';
+        }
+
+        let response;
+        try {
+          response = await instance.get('/devices', {
+            params,
+            timeout: 2000
+          });
+        } catch (e) {
+          response = await instance.get('/api/devices', {
+            params,
+            timeout: 2000
+          });
+        }
+        
+        if (response.data && response.data.length > 0) {
+          const device = response.data[0];
           device._acs_server_id = server.id;
           device._acs_server_name = server.name;
+          logger.debug(`[CustomerDevice] Device found on ${server.name}`);
           return device;
         }
       } catch (error) {
-        logger.debug(`[CustomerDevice] Device lookup failed on ${server.name}: ${error.message}`);
+        logger.debug(`[CustomerDevice] Device not found on ${server.name}: ${error.message}`);
       }
     }
+    
     return null;
   } catch (error) {
     logger.error(`[CustomerDevice] Error searching device: ${error.message}`);
     return null;
   }
 }
-
-// PPPoE Username search keys matching user's template
-const PPPOE_USER_KEYS = [
-  'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.1.Username',
-  'InternetGatewayDevice.WANDevice.*.WANConnectionDevice.1.WANPPPConnection.2.Username',
-  'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.2.WANPPPConnection.1.Username',
-  'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.2.WANPPPConnection.2.Username',
-  'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.3.WANPPPConnection.1.Username',
-  'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.3.WANPPPConnection.2.Username',
-  'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.4.WANPPPConnection.1.Username',
-  'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.4.WANPPPConnection.2.Username',
-  'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.5.WANPPPConnection.1.Username',
-  'InternetGatewayDevice.WANDevice.*.WANConnectionDevice.*.WANPPPConnection.*.Username',
-  'Device.PPP.Interface.1.Username',
-  'Device.PPP.Interface.2.Username',
-  'Device.PPP.Interface.3.Username'
-];
 
 async function findDeviceByTag(tag) {
   try {
@@ -181,10 +75,8 @@ async function findDeviceByPppoe(pppoeUser) {
     const user = String(pppoeUser || '').trim();
     if (!user) return null;
     const keys = [
-      'VirtualParameters.pppoeUsername2',
       'VirtualParameters.pppoeUsername',
       'VirtualParameters.pppUsername',
-      'VirtualParameters.PPPoEUser',
       ...PPPOE_USER_KEYS
     ];
     const query = { $or: keys.map(k => ({ [k]: user })) };
@@ -211,66 +103,14 @@ async function resolveDeviceToken(input) {
   const token = String(input ?? '').replace(/[\r\n\t]+/g, '').trim();
   if (!token) return null;
 
-  // 0. EXACT _id MATCH FIRST (via 30s cache — <1ms!)
-  try {
-    const exact = await searchDeviceAcrossServers({ _id: token }, true);
-    if (exact && exact._id) return exact;
-  } catch (_) {}
+  const direct = await findDeviceByTag(token);
+  if (direct && direct._id) return direct;
 
-  // 1. FAST SINGLE COMBINED QUERY: Cek _id, _tags, serial number, dan seluruh parameter PPPoE sekaligus dalam 1 query GenieACS
-  const combinedKeys = [
-    '_id',
-    '_tags',
-    '_deviceId._SerialNumber',
-    'DeviceID.SerialNumber',
-    'VirtualParameters.pppoeUsername2',
-    'VirtualParameters.pppoeUsername',
-    'VirtualParameters.pppUsername',
-    'VirtualParameters.PPPoEUser',
-    ...PPPOE_USER_KEYS
-  ];
-  try {
-    const query = { $or: combinedKeys.map(k => ({ [k]: token })) };
-    const direct = await searchDeviceAcrossServers(query, true);
-    if (direct && direct._id) return direct;
-  } catch (e) {
-    logger.debug(`[resolveDeviceToken] Fast combined query error: ${e.message}`);
-  }
+  const byPppoe = await findDeviceByPppoe(token);
+  if (byPppoe && byPppoe._id) return byPppoe;
 
-  // 2. Fallback: varian prefix tag/nomor (misal 62 vs 08)
   const found = await findDeviceWithTagVariants(token);
   if (found && found.device && found.device._id) return found.device;
-
-  // 3. Fallback: Cari di database billing customers (jika token berupa ID, phone, PPPoE, atau MAC)
-  try {
-    const db = require('../config/database');
-    const cust = db.prepare(`
-      SELECT pppoe_username, genieacs_tag, mac_address, phone 
-      FROM customers 
-      WHERE phone = ? OR id = ? OR pppoe_username = ? OR genieacs_tag = ? OR mac_address = ?
-      LIMIT 1
-    `).get(token, token, token, token, token);
-
-    if (cust) {
-      const candidates = Array.from(new Set([
-        cust.pppoe_username,
-        cust.genieacs_tag,
-        cust.mac_address,
-        cust.phone
-      ].map(v => String(v || '').trim()).filter(v => v && v !== token)));
-
-      for (const cand of candidates) {
-        try {
-          const direct = await searchDeviceAcrossServers({ $or: combinedKeys.map(k => ({ [k]: cand })) }, true);
-          if (direct && direct._id) return direct;
-        } catch (_) {}
-        const f = await findDeviceWithTagVariants(cand);
-        if (f && f.device && f.device._id) return f.device;
-      }
-    }
-  } catch (e) {
-    logger.debug(`[resolveDeviceToken] Customer DB fallback error: ${e.message}`);
-  }
 
   return null;
 }
@@ -292,7 +132,6 @@ const parameterPaths = {
     'Device.DeviceInfo.SoftwareVersion'
   ],
   ssid: [
-    'VirtualParameters.WlanSSID',
     'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID',
     'Device.WiFi.SSID.1.SSID',
     'Device.WiFi.SSID.2.SSID'
@@ -326,8 +165,6 @@ const parameterPaths = {
   pppoeIP: [
     'VirtualParameters.pppoeIP',
     'VirtualParameters.pppIP',
-    'VirtualParameters.WanIP',
-    'VirtualParameters.IPTR069',
     'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.1.ExternalIPAddress',
     'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANIPConnection.1.ExternalIPAddress',
     'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.2.WANPPPConnection.1.ExternalIPAddress',
@@ -338,10 +175,8 @@ const parameterPaths = {
     'Device.IP.Interface.1.IPv4Address.1.IPAddress'
   ],
   pppUsername: [
-    'VirtualParameters.pppoeUsername2',
     'VirtualParameters.pppoeUsername',
     'VirtualParameters.pppUsername',
-    'VirtualParameters.PPPoEUser',
     'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.1.Username',
     'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.2.Username',
     'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.3.Username',
@@ -354,17 +189,11 @@ const parameterPaths = {
     'Device.PPP.Interface.3.Username'
   ],
   uptime: [
-    'VirtualParameters.getpppuptime',
-    'VirtualParameters.uptimeDevice',
     'VirtualParameters.getdeviceuptime',
-    'VirtualParameters.uptime',
     'InternetGatewayDevice.DeviceInfo.UpTime',
     'Device.DeviceInfo.UpTime'
   ],
   userConnected: [
-    'VirtualParameters.activedevices',
-    'VirtualParameters.userconnected',
-    'VirtualParameters.getAssociation',
     'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.TotalAssociations',
     'InternetGatewayDevice.LANDevice.1.WLANConfiguration.5.TotalAssociations',
     'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.AssociatedDeviceNumberOfEntries',
@@ -392,6 +221,22 @@ const PPPOE_IP_KEYS = [
   'Device.IP.Interface.1.IPv4Address.1.IPAddress'
 ];
 
+// PPPoE Username search keys matching user's template
+const PPPOE_USER_KEYS = [
+  'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANPPPConnection.1.Username',
+  'InternetGatewayDevice.WANDevice.*.WANConnectionDevice.1.WANPPPConnection.2.Username',
+  'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.2.WANPPPConnection.1.Username',
+  'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.2.WANPPPConnection.2.Username',
+  'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.3.WANPPPConnection.1.Username',
+  'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.3.WANPPPConnection.2.Username',
+  'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.4.WANPPPConnection.1.Username',
+  'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.4.WANPPPConnection.2.Username',
+  'InternetGatewayDevice.WANDevice.1.WANConnectionDevice.5.WANPPPConnection.1.Username',
+  'InternetGatewayDevice.WANDevice.*.WANConnectionDevice.*.WANPPPConnection.*.Username',
+  'Device.PPP.Interface.1.Username',
+  'Device.PPP.Interface.2.Username',
+  'Device.PPP.Interface.3.Username'
+];
 
 function getNestedValue(obj, path) {
   try {
@@ -401,16 +246,11 @@ function getNestedValue(obj, path) {
       if (!current) return null;
       current = current[part];
     }
-    if (current && typeof current === 'object') {
-      if ('_value' in current) {
-        let val = current._value;
-        while (val && typeof val === 'object' && '_value' in val) {
-          val = val._value;
-        }
-        return (typeof val === 'object' && val !== null) ? null : val;
-      }
-      // Node parameter GenieACS tanpa _value (misal {_object:false, _writable:true})
-      return null;
+    if (current && typeof current === 'object' && '_value' in current) {
+      return current._value;
+    }
+    if (current && typeof current === 'object' && current.hasOwnProperty('_value')) {
+      return current._value;
     }
     return current;
   } catch (e) {
@@ -427,18 +267,8 @@ function getWildcardMatches(device, path) {
     
     if (index === parts.length) {
       let val = current;
-      if (typeof current === 'object' && current !== null) {
-        if ('_value' in current) {
-          val = current._value;
-          while (val && typeof val === 'object' && '_value' in val) {
-            val = val._value;
-          }
-        } else if ('_object' in current || '_writable' in current) {
-          val = null;
-        }
-      }
-      if (typeof val === 'object' && val !== null) {
-        val = null;
+      if (typeof current === 'object' && '_value' in current) {
+        val = current._value;
       }
       results.push({
         path: currentPathParts.join('.'),
@@ -476,20 +306,12 @@ function getDeviceParameterValue(device, keys, filterFn) {
   for (const key of keys) {
     const matches = getWildcardMatches(device, key);
     for (const match of matches) {
-      let val = match.value;
-      if (val === null || val === undefined) continue;
-      if (typeof val === 'object') {
-        if ('_value' in val) val = val._value;
-        else continue;
-      }
-      if (val === null || val === undefined || typeof val === 'object') continue;
-
       if (filterFn) {
-        if (filterFn(match.path, val, device)) {
-          return val;
+        if (filterFn(match.path, match.value, device)) {
+          return match.value;
         }
-      } else if (val !== '') {
-        return val;
+      } else if (match.value !== undefined && match.value !== null && match.value !== '') {
+        return match.value;
       }
     }
   }
@@ -497,24 +319,8 @@ function getDeviceParameterValue(device, keys, filterFn) {
 }
 
 function extractPppoeIp(d) {
-  if (!d) return 'N/A';
-  const vpKeys = [
-    'VirtualParameters.pppoeIP',
-    'VirtualParameters.pppIP',
-    'VirtualParameters.WanIP',
-    'VirtualParameters.IPTR069',
-    'VirtualParameters.pppoe_ip'
-  ];
-  for (const k of vpKeys) {
-    let val = getNestedValue(d, k);
-    if (val && typeof val === 'object' && '_value' in val) val = val._value;
-    if (typeof val === 'string' && val.trim() && val.trim() !== '-' && val.trim() !== '0.0.0.0' && val.trim() !== 'N/A') {
-      return val.trim();
-    }
-  }
-
-  const rawIp = getDeviceParameterValue(d, PPPOE_IP_KEYS, (matchedPath, value, device) => {
-    if (!value || typeof value !== 'string' || value === '0.0.0.0' || value === '-') return false;
+  const ip = getDeviceParameterValue(d, PPPOE_IP_KEYS, (matchedPath, value, device) => {
+    if (!value || value === '0.0.0.0' || value === '-') return false;
     
     if (matchedPath.includes('WANPPPConnection.')) {
       const connectionTypePath = matchedPath.replace('ExternalIPAddress', 'ConnectionType');
@@ -526,37 +332,14 @@ function extractPppoeIp(d) {
     return true;
   });
   
-  let ip = rawIp;
-  if (ip && typeof ip === 'object' && '_value' in ip) ip = ip._value;
-  if (typeof ip === 'string' && ip.trim() && ip.trim() !== '-' && ip.trim() !== '0.0.0.0') {
-    return ip.trim();
-  }
-  if (typeof d._ip === 'string' && d._ip.trim() && d._ip.trim() !== '-' && d._ip.trim() !== '0.0.0.0') {
-    return d._ip.trim();
-  }
+  if (ip) return ip;
+  if (d._ip && d._ip !== '-' && d._ip !== '0.0.0.0') return d._ip;
   return 'N/A';
 }
 
 function extractPppoeUser(d) {
-  if (!d) return 'N/A';
-  const vpKeys = [
-    'VirtualParameters.pppoeUsername2',
-    'VirtualParameters.pppoeUsername',
-    'VirtualParameters.pppUsername',
-    'VirtualParameters.PPPoEUser',
-    'VirtualParameters.pppoe_username',
-    'VirtualParameters.username'
-  ];
-  for (const k of vpKeys) {
-    let val = getNestedValue(d, k);
-    if (val && typeof val === 'object' && '_value' in val) val = val._value;
-    if (typeof val === 'string' && val.trim() && val.trim() !== '-' && val.trim() !== 'N/A') {
-      return val.trim();
-    }
-  }
-
-  const rawUser = getDeviceParameterValue(d, PPPOE_USER_KEYS, (matchedPath, value, device) => {
-    if (!value || typeof value !== 'string' || value === '-') return false;
+  const user = getDeviceParameterValue(d, PPPOE_USER_KEYS, (matchedPath, value, device) => {
+    if (!value || value === '-') return false;
     
     if (matchedPath.includes('WANPPPConnection.')) {
       const connectionTypePath = matchedPath.replace('Username', 'ConnectionType');
@@ -567,13 +350,8 @@ function extractPppoeUser(d) {
     }
     return true;
   });
-
-  let user = rawUser;
-  if (user && typeof user === 'object' && '_value' in user) user = user._value;
-  if (typeof user === 'string' && user.trim() && user.trim() !== '-' && user.trim() !== 'undefined' && user.trim() !== 'null') {
-    return user.trim();
-  }
-  return 'N/A';
+  
+  return user || 'N/A';
 }
 
 function formatUptime(seconds) {
@@ -917,19 +695,11 @@ function mapDeviceData(device, tag, isPppoeActive = false) {
   } catch {}
 
   let rxPower = getParameterWithPaths(device, parameterPaths.rxPower);
-  if (rxPower !== 'N/A' && rxPower !== '-' && rxPower !== '' && rxPower !== null && rxPower !== undefined) {
-    const raw = parseFloat(rxPower);
-    if (!isNaN(raw)) {
-      if (raw === 0 || raw >= 65535) {
-        rxPower = 'LOS';
-      } else if (raw < 0 && raw > -50) {
-        rxPower = raw.toFixed(2);
-      } else if (raw <= -50) {
-        rxPower = (raw / 100).toFixed(2);
-      } else if (raw > 0) {
-        const dbm = 30 + (Math.log10(raw * 1e-7) * 10);
-        rxPower = (Math.round(dbm * 100) / 100).toFixed(2);
-      }
+  if (rxPower !== 'N/A' && rxPower !== '-' && rxPower !== '') {
+    const num = parseFloat(rxPower);
+    if (!isNaN(num) && num > 0) {
+      const dbVal = 30 + (Math.log10(num * Math.pow(10, -7)) * 10);
+      rxPower = (Math.ceil(dbVal * 100) / 100).toFixed(2);
     }
   }
   const pppoeIP = extractPppoeIp(device);
@@ -982,8 +752,6 @@ function mapDeviceData(device, tag, isPppoeActive = false) {
   if (Array.isArray(lokasi)) lokasi = lokasi.join(', ');
 
   return {
-    id: device?._id || '',
-    tags: Array.isArray(device?._tags) ? device._tags : (device?._tags ? [device._tags] : []),
     phone: tag,
     ssid: ssidDisplay,
     status,
@@ -1016,17 +784,13 @@ function mapDeviceData(device, tag, isPppoeActive = false) {
 async function getCustomerDeviceData(tag) {
   const base = await resolveDeviceToken(tag);
   if (!base || !base._id) return null;
-  const hasFullData = Boolean(base.InternetGatewayDevice || base.Device || base.VirtualParameters);
-  const device = hasFullData ? base : (await fetchFullDevice(base._id) || base);
+  const device = await fetchFullDevice(base._id);
   
   let isPppoeActive = false;
   try {
     const pppoeUser = extractPppoeUser(device);
     if (pppoeUser && pppoeUser !== 'N/A' && pppoeUser !== '-') {
-      const activeSessionsMap = await Promise.race([
-        mikrotikService.getActivePppoeSessionsMap(),
-        new Promise(r => setTimeout(() => r(new Map()), 500))
-      ]).catch(() => new Map());
+      const activeSessionsMap = await mikrotikService.getActivePppoeSessionsMap().catch(() => new Map());
       if (activeSessionsMap.has(pppoeUser.toLowerCase())) {
         isPppoeActive = true;
       }
@@ -1075,99 +839,77 @@ async function updateSSID(tag, newSSID, actor = null) {
     if (!server) return false;
     
     const instance = genieacsApi.createAxiosInstance(server);
-    const tasksUrl = `/devices/${deviceId}/tasks?connection_request`;
+    const tasksUrl = `/devices/${deviceId}/tasks`;
 
     const parameterValues = [];
-    const igd = device.InternetGatewayDevice;
-    const dev181 = device.Device;
     
-    // Check supported paths directly from loaded device object
-    if (igd && igd.LANDevice && igd.LANDevice['1'] && igd.LANDevice['1'].WLANConfiguration) {
-      const wlan = igd.LANDevice['1'].WLANConfiguration;
-      // Selalu ubah SSID 1 (2.4GHz Utama)
-      parameterValues.push(['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID', newSSID, 'xsd:string']);
+    // Check supported paths in DB
+    const db = require('../config/database');
+    const row = db.prepare('SELECT params FROM acs_devices WHERE id = ?').get(device._id);
+    const flatParams = row && row.params ? JSON.parse(row.params) : null;
+    
+    if (flatParams) {
+      // SSID 2.4G paths
+      const paths24G = [
+        'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID',
+        'Device.WiFi.SSID.1.SSID'
+      ];
+      paths24G.forEach(p => {
+        if (flatParams[p] !== undefined) {
+          parameterValues.push([p, newSSID, 'xsd:string']);
+        }
+      });
       
-      // HANYA jika parameter SSID 5G (WLANConfiguration.5) benar-benar ada di perangkat.
-      // JANGAN PERNAH mengubah WLANConfiguration.2 (SSID 2) karena itu adalah SSID2/Guest pada perangkat single-band!
-      const hasFiveG = Boolean(
-        wlan['5'] && (
-          wlan['5'].SSID !== undefined ||
-          wlan['5']._object === true ||
-          wlan['5'].Enable !== undefined ||
-          wlan['5'].KeyPassphrase !== undefined
-        )
+      // SSID 5G paths
+      const paths5G = [
+        'Device.WiFi.SSID.2.SSID'
+      ];
+      for (const idx of [5, 6, 7, 8]) {
+        paths5G.push(`InternetGatewayDevice.LANDevice.1.WLANConfiguration.${idx}.SSID`);
+      }
+      paths5G.forEach(p => {
+        if (flatParams[p] !== undefined) {
+          parameterValues.push([p, `${newSSID}-5G`, 'xsd:string']);
+        }
+      });
+    }
+    
+    // Fallback if no parameters match or device not bootstrapped yet
+    if (parameterValues.length === 0) {
+      parameterValues.push(
+        ['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID', newSSID, 'xsd:string'],
+        ['Device.WiFi.SSID.1.SSID', newSSID, 'xsd:string']
       );
-      if (hasFiveG) {
-        parameterValues.push(['InternetGatewayDevice.LANDevice.1.WLANConfiguration.5.SSID', `${newSSID}-5G`, 'xsd:string']);
-      }
-    } else if (dev181 && dev181.WiFi) {
-      parameterValues.push(['Device.WiFi.SSID.1.SSID', newSSID, 'xsd:string']);
-    } else {
-      // Fallback check in local DB
-      const db = require('../config/database');
-      const row = db.prepare('SELECT params FROM acs_devices WHERE id = ?').get(device._id);
-      const flatParams = row && row.params ? JSON.parse(row.params) : null;
-      if (flatParams) {
-        if (flatParams['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID'] !== undefined) {
-          parameterValues.push(['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID', newSSID, 'xsd:string']);
-        } else if (flatParams['Device.WiFi.SSID.1.SSID'] !== undefined) {
-          parameterValues.push(['Device.WiFi.SSID.1.SSID', newSSID, 'xsd:string']);
-        }
-        if (flatParams['InternetGatewayDevice.LANDevice.1.WLANConfiguration.5.SSID'] !== undefined) {
-          parameterValues.push(['InternetGatewayDevice.LANDevice.1.WLANConfiguration.5.SSID', `${newSSID}-5G`, 'xsd:string']);
-        }
-      }
-      if (parameterValues.length === 0) {
-        parameterValues.push(['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID', newSSID, 'xsd:string']);
-      }
     }
 
     let ok = false;
-    for (const pv of parameterValues) {
-      try {
-        await instance.post(tasksUrl, {
-          name: 'setParameterValues',
-          parameterValues: [pv]
-        }, { timeout: 15000 });
-        ok = true;
-      } catch (e) {
-        logger.error(`[updateSSID] Failed to set parameter ${pv[0]}: ${e.message}`);
-      }
+    try {
+      await instance.post(tasksUrl, {
+        name: 'setParameterValues',
+        parameterValues: parameterValues
+      }, { timeout: 20000 });
+      ok = true;
+    } catch (e) {
+      logger.error(`[updateSSID] Failed to set SSID: ${e.message}`);
     }
 
-    // Refresh objects untuk trigger update parameter dari ONU
+    // Refresh objects untuk trigger inform dari ONU
     try {
       await instance.post(tasksUrl, { name: 'refreshObject', objectName: 'InternetGatewayDevice.LANDevice.1.WLANConfiguration' }, { timeout: 15000 });
     } catch (e) {}
+    // Skip Device.WiFi.SSID refresh karena tidak semua ONU support (CIOT tidak support)
 
-    // Tunggu sesaat agar task dieksekusi oleh ONU
+    // Trigger inform untuk force ONU komunikasi dengan ACS
     if (ok) {
-      await new Promise(resolve => setTimeout(resolve, 3000));
-
-      // Sinkronkan nama WiFi (SSID) baru ke database pelanggan
       try {
-        const db = require('../config/database');
-        const pppoeUser = extractPppoeUser(device);
-        const tagCandidate = (device._tags && device._tags[0]) || null;
-        const snCandidate = device._deviceId?._SerialNumber || null;
-        const idCandidate = device._id || null;
-
-        const cust = db.prepare(`
-          SELECT id FROM customers 
-          WHERE id = ? 
-             OR (pppoe_username IS NOT NULL AND pppoe_username != '' AND (pppoe_username = ? OR pppoe_username = ?))
-             OR (genieacs_tag IS NOT NULL AND genieacs_tag != '' AND (genieacs_tag = ? OR genieacs_tag = ?))
-             OR (mac_address IS NOT NULL AND mac_address != '' AND (mac_address = ? OR mac_address = ? OR mac_address = ?))
-             OR phone = ?
-          LIMIT 1
-        `).get(tag, tag, pppoeUser, tag, tagCandidate, tag, snCandidate, idCandidate, tag);
-
-        if (cust && cust.id) {
-          db.prepare('UPDATE customers SET wifi_ssid = ? WHERE id = ?').run(newSSID, cust.id);
-        }
-      } catch (err) {
-        logger.debug(`[updateSSID] Failed to sync customer wifi_ssid: ${err.message}`);
+        await instance.post(tasksUrl, { name: 'inform' }, { timeout: 15000 });
+        logger.info(`[updateSSID] Inform task triggered untuk ${tag}`);
+      } catch (e) {
+        logger.warn(`[updateSSID] Failed to trigger inform: ${e.message}`);
       }
+      
+      // Wait untuk ACS mendapat data terbaru dari ONU (jangan terlalu lama, cukup 3 detik)
+      await new Promise(resolve => setTimeout(resolve, 3000));
     }
 
     // Catat audit trail jika berhasil
@@ -1214,70 +956,70 @@ async function updatePassword(tag, newPassword, actor = null) {
     if (!server) return false;
     
     const instance = genieacsApi.createAxiosInstance(server);
-    const tasksUrl = `/devices/${deviceId}/tasks?connection_request`;
+    const tasksUrl = `/devices/${deviceId}/tasks`;
 
     logger.info(`[updatePassword] Setting password for device ${deviceId}, tag ${tag}`);
 
     const parameterValues = [];
-    const igd = device.InternetGatewayDevice;
-    const dev181 = device.Device;
-
-    if (igd && igd.LANDevice && igd.LANDevice['1'] && igd.LANDevice['1'].WLANConfiguration) {
-      const wlan = igd.LANDevice['1'].WLANConfiguration;
-      const wlan1 = wlan['1'] || {};
-
-      if (wlan1.KeyPassphrase !== undefined) {
-        parameterValues.push(['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.KeyPassphrase', pw, 'xsd:string']);
+    
+    // Check supported paths in DB
+    const db = require('../config/database');
+    const row = db.prepare('SELECT params FROM acs_devices WHERE id = ?').get(device._id);
+    const flatParams = row && row.params ? JSON.parse(row.params) : null;
+    
+    if (flatParams) {
+      // 2.4G password paths
+      const paths24G = [
+        'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.KeyPassphrase',
+        'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.PreSharedKey.1.KeyPassphrase',
+        'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.PreSharedKey.1.PreSharedKey',
+        'Device.WiFi.AccessPoint.1.Security.KeyPassphrase',
+        'Device.WiFi.AccessPoint.1.Security.PreSharedKey'
+      ];
+      paths24G.forEach(p => {
+        if (flatParams[p] !== undefined) {
+          parameterValues.push([p, pw, 'xsd:string']);
+        }
+      });
+      
+      // 5G password paths
+      const paths5G = [
+        'Device.WiFi.AccessPoint.2.Security.KeyPassphrase',
+        'Device.WiFi.AccessPoint.2.Security.PreSharedKey'
+      ];
+      for (const idx of [5, 6, 7, 8]) {
+        paths5G.push(
+          `InternetGatewayDevice.LANDevice.1.WLANConfiguration.${idx}.KeyPassphrase`,
+          `InternetGatewayDevice.LANDevice.1.WLANConfiguration.${idx}.PreSharedKey.1.KeyPassphrase`,
+          `InternetGatewayDevice.LANDevice.1.WLANConfiguration.${idx}.PreSharedKey.1.PreSharedKey`
+        );
       }
-      if (wlan1.PreSharedKey && typeof wlan1.PreSharedKey === 'object') {
-        parameterValues.push(['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.PreSharedKey.1.PreSharedKey', pw, 'xsd:string']);
-      }
-      if (parameterValues.length === 0) {
-        parameterValues.push(['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.KeyPassphrase', pw, 'xsd:string']);
-        parameterValues.push(['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.PreSharedKey.1.PreSharedKey', pw, 'xsd:string']);
-      }
-
-      // 5G if available - HANYA jika WLANConfiguration.5 ada di perangkat. JANGAN PERNAH mengubah WLANConfiguration.2!
-      const hasFiveG = Boolean(
-        wlan['5'] && (
-          wlan['5'].SSID !== undefined ||
-          wlan['5'].KeyPassphrase !== undefined ||
-          wlan['5'].PreSharedKey !== undefined ||
-          wlan['5']._object === true ||
-          wlan['5'].Enable !== undefined
-        )
+      paths5G.forEach(p => {
+        if (flatParams[p] !== undefined) {
+          parameterValues.push([p, pw, 'xsd:string']);
+        }
+      });
+    }
+    
+    // Fallback if no parameters match or device not bootstrapped yet
+    if (parameterValues.length === 0) {
+      parameterValues.push(
+        ['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.KeyPassphrase', pw, 'xsd:string'],
+        ['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.PreSharedKey.1.KeyPassphrase', pw, 'xsd:string'],
+        ['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.PreSharedKey.1.PreSharedKey', pw, 'xsd:string'],
+        ['Device.WiFi.AccessPoint.1.Security.KeyPassphrase', pw, 'xsd:string']
       );
-      if (hasFiveG) {
-        const wlan5 = wlan['5'] || {};
-        if (wlan5.KeyPassphrase !== undefined) {
-          parameterValues.push(['InternetGatewayDevice.LANDevice.1.WLANConfiguration.5.KeyPassphrase', pw, 'xsd:string']);
-        }
-        if (wlan5.PreSharedKey && typeof wlan5.PreSharedKey === 'object') {
-          parameterValues.push(['InternetGatewayDevice.LANDevice.1.WLANConfiguration.5.PreSharedKey.1.PreSharedKey', pw, 'xsd:string']);
-        }
-        if (!wlan5.KeyPassphrase && (!wlan5.PreSharedKey || typeof wlan5.PreSharedKey !== 'object')) {
-          parameterValues.push(['InternetGatewayDevice.LANDevice.1.WLANConfiguration.5.KeyPassphrase', pw, 'xsd:string']);
-          parameterValues.push(['InternetGatewayDevice.LANDevice.1.WLANConfiguration.5.PreSharedKey.1.PreSharedKey', pw, 'xsd:string']);
-        }
-      }
-    } else if (dev181 && dev181.WiFi) {
-      parameterValues.push(['Device.WiFi.AccessPoint.1.Security.KeyPassphrase', pw, 'xsd:string']);
-    } else {
-      parameterValues.push(['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.KeyPassphrase', pw, 'xsd:string']);
-      parameterValues.push(['InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.PreSharedKey.1.PreSharedKey', pw, 'xsd:string']);
     }
 
     let ok = false;
-    for (const pv of parameterValues) {
-      try {
-        await instance.post(tasksUrl, {
-          name: 'setParameterValues',
-          parameterValues: [pv]
-        }, { timeout: 15000 });
-        ok = true;
-      } catch (e) {
-        logger.debug(`[updatePassword] Param ${pv[0]} failed: ${e.message}`);
-      }
+    try {
+      await instance.post(tasksUrl, {
+        name: 'setParameterValues',
+        parameterValues: parameterValues
+      }, { timeout: 20000 });
+      ok = true;
+    } catch (e) {
+      logger.error(`[updatePassword] Failed to set password: ${e.message}`);
     }
 
     // Refresh object - only refresh InternetGatewayDevice path yang lebih universal
@@ -1285,11 +1027,6 @@ async function updatePassword(tag, newPassword, actor = null) {
       await instance.post(tasksUrl, { name: 'refreshObject', objectName: 'InternetGatewayDevice.LANDevice.1.WLANConfiguration' }, { timeout: 15000 });
     } catch (e) {}
     // Skip Device.WiFi.AccessPoint refresh karena tidak semua ONU support (CIOT tidak support)
-
-    // Tunggu sesaat agar task dieksekusi oleh ONU
-    if (ok) {
-      await new Promise(resolve => setTimeout(resolve, 3000));
-    }
 
     // Catat audit trail jika berhasil
     if (ok && actor) {
@@ -1347,7 +1084,7 @@ async function requestRefresh(tag, actor = null) {
     }
 
     const instance = genieacsApi.createAxiosInstance(server);
-    const tasksUrl = `/devices/${encodeURIComponent(device._id)}/tasks?connection_request`;
+    const tasksUrl = `/devices/${encodeURIComponent(device._id)}/tasks`;
     const refreshObjects = collectRefreshObjects(device);
 
     for (const objectName of refreshObjects) {
@@ -1394,7 +1131,7 @@ async function requestReboot(tag, actor = null) {
   
   try {
     await instance.post(
-      `/devices/${encodeURIComponent(device._id)}/tasks?connection_request`,
+      `/devices/${encodeURIComponent(device._id)}/tasks`,
       { name: 'reboot', timestamp: new Date().toISOString() }
     );
 

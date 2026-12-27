@@ -20,14 +20,11 @@
   <link rel="icon" href="/img/logo.png">
   <style>
     body {
-      background-color: #080d14;
-      background-image:
-        radial-gradient(900px 520px at 14% 8%, rgba(16, 185, 129, 0.22) 0%, transparent 58%),
-        radial-gradient(760px 460px at 88% 84%, rgba(229, 192, 123, 0.16) 0%, transparent 55%),
-        radial-gradient(640px 400px at 84% 12%, rgba(56, 189, 248, 0.12) 0%, transparent 50%);
-      background-attachment: fixed;
-      color: #f1f5f9;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(1200px 600px at 10% 0%, rgba(99, 102, 241, 0.22) 0%, rgba(15, 23, 42, 0) 60%),
+        radial-gradient(900px 450px at 100% 0%, rgba(59, 130, 246, 0.18) 0%, rgba(15, 23, 42, 0) 55%),
+        #0f172a;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       -webkit-tap-highlight-color: transparent;
     }
 
@@ -40,44 +37,30 @@
     }
 
     .register-card {
-      position: relative;
-      background: rgba(16, 24, 34, 0.76);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 24px;
-      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      background: rgba(30, 41, 59, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid #334155;
+      border-radius: 20px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5);
       overflow: hidden;
-      max-width: 520px;
+      max-width: 500px;
       width: 100%;
     }
 
-    .register-card::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 2px;
-      background: linear-gradient(90deg, transparent, rgba(229, 192, 123, 0.85), rgba(16, 185, 129, 0.78), transparent);
-      z-index: 2;
-    }
-
     .register-header {
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(229, 192, 123, 0.14) 100%);
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.28) 0%, rgba(59, 130, 246, 0.2) 100%);
       color: #f8fafc;
       padding: 30px 20px;
       text-align: center;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
     }
 
     .logo-container {
-      width: 76px;
-      height: 76px;
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(229, 192, 123, 0.2));
-      border: 1px solid rgba(229, 192, 123, 0.42);
-      box-shadow: 0 12px 28px rgba(16, 185, 129, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.15);
-      border-radius: 20px;
+      width: 80px;
+      height: 80px;
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -96,118 +79,109 @@
 
     .form-label {
       font-weight: 600;
-      color: #cbd5e1;
-      font-size: 13.5px;
-      margin-bottom: 6px;
+      color: rgba(226, 232, 240, 0.95);
+      font-size: 14px;
+      margin-bottom: 5px;
     }
 
     .form-control,
     .form-select {
-      background: rgba(8, 13, 20, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.13);
-      color: #f8fafc;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid #334155;
+      color: #e2e8f0;
       border-radius: 12px;
       padding: 12px 15px;
       font-size: 15px;
-      transition: all 0.2s ease;
+      transition: all 0.3s ease;
       margin-bottom: 15px;
     }
 
     .form-control::placeholder {
-      color: #64748b;
+      color: rgba(148, 163, 184, 0.85);
     }
 
     .form-control:focus,
     .form-select:focus {
-      background: rgba(8, 13, 20, 0.9);
-      border-color: rgba(229, 192, 123, 0.62);
-      box-shadow: 0 0 0 3px rgba(229, 192, 123, 0.16);
-      color: #ffffff;
+      background: rgba(15, 23, 42, 0.75);
+      border-color: rgba(99, 102, 241, 0.85);
+      box-shadow: 0 0 0 0.2rem rgba(99, 102, 241, 0.25);
+      color: #e2e8f0;
     }
 
     .form-select option {
-      background: #0b121c;
-      color: #f1f5f9;
+      background: #0f172a;
+      color: #e2e8f0;
     }
 
     .btn-register {
-      background: linear-gradient(135deg, #10b981 0%, #059669 55%, #0d9488 100%);
-      border: 1px solid rgba(16, 185, 129, 0.45);
+      background: linear-gradient(135deg, #6366f1 0%, #3b82f6 100%);
+      border: none;
       border-radius: 12px;
-      padding: 14px;
+      padding: 15px;
       font-size: 16px;
-      font-weight: 700;
-      transition: all 0.2s ease;
+      font-weight: 600;
+      transition: all 0.3s ease;
       margin-top: 10px;
-      color: #ffffff;
-      box-shadow: 0 12px 26px rgba(16, 185, 129, 0.28);
+      color: white;
     }
 
     .btn-register:hover {
-      transform: translateY(-1px);
-      filter: brightness(1.06);
-      box-shadow: 0 16px 32px rgba(16, 185, 129, 0.38);
-      color: #ffffff;
+      transform: translateY(-2px);
+      box-shadow: 0 14px 28px rgba(99, 102, 241, 0.25);
+      color: white;
     }
 
     .footer-text {
-      color: #94a3b8;
+      color: rgba(148, 163, 184, 0.9);
       font-size: 13px;
       margin-top: 20px;
       text-align: center;
     }
 
     .footer-text a {
-      color: #e5c07b;
+      color: #6366f1;
       text-decoration: none;
       font-weight: 700;
     }
 
-    .footer-text a:hover {
-      color: #f3dba8;
-    }
-
     .package-price {
-      font-weight: 700;
-      color: #e5c07b;
+      font-weight: 600;
+      color: #10b981;
     }
 
     #picker-map { height: 320px; width: 100%; border-radius: 12px; }
 
     .text-muted {
-      color: #94a3b8 !important;
+      color: rgba(148, 163, 184, 0.9) !important;
     }
 
     .btn-outline-secondary,
     .btn-outline-info,
     .btn-outline-success {
-      border-color: rgba(255, 255, 255, 0.16);
-      background: rgba(255, 255, 255, 0.05);
-      color: #f1f5f9;
+      border-color: rgba(148, 163, 184, 0.35);
+      color: #e2e8f0;
     }
 
     .btn-outline-secondary:hover,
     .btn-outline-info:hover,
     .btn-outline-success:hover {
-      background: rgba(229, 192, 123, 0.14);
-      border-color: rgba(229, 192, 123, 0.52);
-      color: #e5c07b;
+      background: rgba(148, 163, 184, 0.12);
+      border-color: rgba(148, 163, 184, 0.55);
+      color: #f8fafc;
     }
 
     .alert {
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(148, 163, 184, 0.15);
     }
 
     .alert-danger {
-      background: rgba(239, 68, 68, 0.14);
-      border-color: rgba(248, 113, 113, 0.32);
-      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.16);
+      color: #fee2e2;
     }
 
     .alert-success {
-      background: rgba(16, 185, 129, 0.14);
-      border-color: rgba(52, 211, 153, 0.32);
-      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.16);
+      color: #d1fae5;
     }
 
     @media (max-width: 576px) {
@@ -216,7 +190,7 @@
       }
 
       .register-card {
-        border-radius: 18px;
+        border-radius: 15px;
       }
 
       .form-container {
@@ -224,7 +198,6 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="/css/glassy-theme.css?v=2">
 </head>
 
 <body>

@@ -8,28 +8,7 @@
   } else {
     document.documentElement.classList.remove('light-theme');
   }
-  const savedPal = localStorage.getItem('v40_palette') || 'emerald';
-  document.documentElement.setAttribute('data-v40-palette', savedPal);
-  if (localStorage.getItem('v40_sb_dock') === '1') {
-    document.documentElement.classList.add('sb-dock');
-  }
 })();
-
-function setV40Palette(pal) {
-  const valid = ['emerald', 'plum', 'burgundy', 'crimson', 'ocean'].includes(pal) ? pal : 'emerald';
-  document.documentElement.setAttribute('data-v40-palette', valid);
-  localStorage.setItem('v40_palette', valid);
-  document.querySelectorAll('.v40-swatch').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.pal === valid);
-  });
-}
-
-function toggleSidebarDock() {
-  const docked = document.documentElement.classList.toggle('sb-dock');
-  localStorage.setItem('v40_sb_dock', docked ? '1' : '0');
-  const ico = document.getElementById('v40DockIcon');
-  if (ico) ico.className = docked ? 'bi bi-layout-sidebar-inset' : 'bi bi-layout-sidebar-inset-reverse';
-}
 
 function toggleAppTheme() {
   const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
@@ -65,49 +44,22 @@ document.addEventListener('DOMContentLoaded', () => {
     if (document.body) document.body.classList.add('light-theme');
   }
   updateThemeToggleIcons(theme);
-  setV40Palette(localStorage.getItem('v40_palette') || 'emerald');
-  const ico = document.getElementById('v40DockIcon');
-  if (ico && document.documentElement.classList.contains('sb-dock')) {
-    ico.className = 'bi bi-layout-sidebar-inset';
-  }
 });
 </script>
 <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
 <aside class="sidebar" id="sidebar">
   <div class="sb-brand">
-    <div style="display:flex;align-items:center;gap:10px;width:100%;">
-      <div class="sb-icon" onclick="toggleSidebarDock()" style="cursor:pointer" title="Klik untuk Lipat / Buka Sidebar Dock"><i class="bi bi-wifi"></i></div>
-      <div class="sb-brand-meta" style="flex:1;min-width:0;">
-        <div class="sb-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-          <%= company %>
-        </div>
-        <div class="sb-sub"><%= t('admin.panel', 'Admin Panel') %></div>
+    <div class="sb-icon"><i class="bi bi-wifi"></i></div>
+    <div style="flex:1">
+      <div class="sb-name">
+        <%= company %>
       </div>
-      <button type="button" class="btn btn-g btn-sm v40-dock-btn" onclick="toggleSidebarDock()" title="Lipat / Buka Sidebar Dock" style="padding:4px 7px;flex-shrink:0;">
-        <i id="v40DockIcon" class="bi bi-layout-sidebar-inset-reverse"></i>
-      </button>
-      <button class="sb-close btn-g btn-sm" onclick="toggleSidebar()"><i class="bi bi-x-lg"></i></button>
-    </div>
-    <div class="sb-brand-meta" style="width:100%;">
-      <button type="button" class="v40-cmd-trigger" onclick="openV40CommandPalette()" title="Cari menu atau aksi cepat (Ctrl+K)">
-        <span><i class="bi bi-search" style="margin-right:6px;"></i>Cari cepat...</span>
-        <span class="v40-kbd">Ctrl K</span>
-      </button>
-      <div class="v40-palette-row" title="Tema Warna Keystone v40">
-        <button type="button" class="v40-swatch" data-pal="emerald" onclick="setV40Palette('emerald')" style="background:linear-gradient(135deg,#10b981,#e5c07b)" title="Emerald Gold"></button>
-        <button type="button" class="v40-swatch" data-pal="plum" onclick="setV40Palette('plum')" style="background:linear-gradient(135deg,#a855f7,#e5c07b)" title="Plum Gold"></button>
-        <button type="button" class="v40-swatch" data-pal="burgundy" onclick="setV40Palette('burgundy')" style="background:linear-gradient(135deg,#db2777,#f0c97a)" title="Burgundy Gold"></button>
-        <button type="button" class="v40-swatch" data-pal="crimson" onclick="setV40Palette('crimson')" style="background:linear-gradient(135deg,#f43f5e,#f3c669)" title="Crimson Gold"></button>
-        <button type="button" class="v40-swatch" data-pal="ocean" onclick="setV40Palette('ocean')" style="background:linear-gradient(135deg,#3b82f6,#e5c07b)" title="Ocean Gold"></button>
-        <button type="button" class="btn btn-g btn-sm theme-toggle-btn" onclick="toggleAppTheme()" title="Ganti Tema Dark / Light" style="padding:3px 7px;margin-left:auto;font-size:11px;">
-          <i class="bi bi-moon-stars-fill theme-toggle-icon" style="color:#fbbf24"></i>
-        </button>
-      </div>
-      <div style="margin-top:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-        <a href="/lang/id" class="btn btn-g btn-sm" style="padding:3px 7px;font-size:11px">ID</a>
-        <a href="/lang/en" class="btn btn-g btn-sm" style="padding:3px 7px;font-size:11px">EN</a>
-        <button type="button" id="btnSidebarSoundbox" class="btn btn-g btn-sm" onclick="toggleAdminSoundbox()" title="Soundbox Kasir: Suara Pembayaran Otomatis" style="padding:3px 8px;font-size:11px">
-          <i class="bi bi-volume-up-fill" id="sidebarSoundboxIcon" style="color:#10b981"></i> Soundbox
+      <div class="sb-sub"><%= t('admin.panel', 'Admin Panel') %></div>
+      <div style="margin-top:8px;display:flex;gap:6px;align-items:center">
+        <a href="/lang/id" class="btn btn-g btn-sm" style="padding:4px 8px">ID</a>
+        <a href="/lang/en" class="btn btn-g btn-sm" style="padding:4px 8px">EN</a>
+        <button type="button" class="btn btn-g btn-sm theme-toggle-btn" onclick="toggleAppTheme()" title="Ganti Tema Dark / Light" style="padding:4px 8px;margin-left:auto">
+          <i class="bi bi-moon-stars-fill theme-toggle-icon" style="color:#fbbf24"></i> Tema
         </button>
       </div>
       <% if (typeof multiRouterMode !== 'undefined' && multiRouterMode && allActiveRouters && allActiveRouters.length > 0) { %>
@@ -116,16 +68,17 @@ document.addEventListener('DOMContentLoaded', () => {
             <i class="bi bi-router"></i> Router Filter
           </div>
           <select class="form-select form-select-sm" style="font-size:12px;cursor:pointer" onchange="window.location.href='/admin/set-active-router?router_id=' + this.value">
-            <option value="all" <%= (!selectedRouterId) ? 'selected' : '' %>><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.15em;flex-shrink:0;" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg> Semua Router (<%= allActiveRouters.length %>)</option>
+            <option value="all" <%= (!selectedRouterId) ? 'selected' : '' %>>🌐 Semua Router (<%= allActiveRouters.length %>)</option>
             <% allActiveRouters.forEach(r => { %>
               <option value="<%= r.id %>" <%= (selectedRouterId === r.id) ? 'selected' : '' %>>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.15em;flex-shrink:0;" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg> <%= r.name %> (<%= r.host %>)
+                🔌 <%= r.name %> (<%= r.host %>)
               </option>
             <% }) %>
           </select>
         </div>
       <% } %>
     </div>
+    <button class="sb-close btn-g btn-sm" onclick="toggleSidebar()"><i class="bi bi-x-lg"></i></button>
   </div>
   <nav class="sb-nav">
     <% (sidebarSections || []).forEach((section) => { %>
@@ -133,12 +86,9 @@ document.addEventListener('DOMContentLoaded', () => {
       <% section.items.forEach((item) => { %>
         <a
           href="<%= item.hrefResolved %>"
-          title="<%= item.labelKey ? t(item.labelKey, item.labelDefault) : item.labelDefault %>"
           class="sb-item <%= (item.activePages || []).includes(activePage) ? 'active' : '' %>"
           <% if (item.locked) { %>
             onclick='return showLockedMenuNotice(<%- JSON.stringify(item.lockedMessage) %>)'
-          <% } else if (item.target) { %>
-            target="<%= item.target %>"
           <% } %>
         >
           <i class="<%= item.icon %>"></i>
@@ -158,30 +108,14 @@ document.addEventListener('DOMContentLoaded', () => {
     <a href="/admin/logout" class="sb-item logout">
       <i class="bi bi-box-arrow-left"></i><span><%= t('common.logout', 'Logout') %></span>
     </a>
-    <div class="mt-4 px-3 py-2 text-center v40-sb-footer" style="border-top: 1px solid rgba(255,255,255,0.1);">
-      <a href="https://git.alijaya.com/alijayanet/billing-rtrw" target="_blank"
+    <div class="mt-4 px-3 py-2 text-center" style="border-top: 1px solid rgba(255,255,255,0.1);">
+      <a href="https://github.com/alijayanet/billing-rtrw" target="_blank"
         style="color: #94a3b8; font-size: 11px; text-decoration: none; font-weight: 600;">
         ALIJAYA BILLING SYSTEM
       </a>
     </div>
   </nav>
 </aside>
-
-<!-- KEYSTONE v40 GLOBAL COMMAND PALETTE (Ctrl+K) -->
-<div id="v40CmdBackdrop" class="v40-cmd-backdrop" onclick="if(event.target===this) closeV40CommandPalette()">
-  <div class="v40-cmd-box">
-    <div class="v40-cmd-head">
-      <i class="bi bi-search" style="color:var(--v40-gold);font-size:16px;"></i>
-      <input id="v40CmdInput" class="v40-cmd-input" placeholder="Ketik nama menu, fitur, atau tema (contoh: billing, pelanggan, mikrotik, plum)..." oninput="renderV40CmdItems(this.value)" />
-      <span class="v40-kbd">ESC</span>
-    </div>
-    <div id="v40CmdList" class="v40-cmd-list"></div>
-    <div class="v40-cmd-foot">
-      <span>↑↓ Pilih • Enter Buka</span>
-      <span style="color:var(--v40-gold);font-weight:600;">Keystone v40 Quick Nav</span>
-    </div>
-  </div>
-</div>
 
 <div id="lockedMenuModal" style="display:none;position:fixed;inset:0;z-index:1200;background:rgba(2,6,23,.72);backdrop-filter:blur(4px);padding:16px;align-items:center;justify-content:center">
   <div style="width:min(100%,420px);background:linear-gradient(180deg,rgba(15,23,42,.98),rgba(30,41,59,.98));border:1px solid rgba(148,163,184,.18);border-radius:18px;box-shadow:0 24px 60px rgba(2,6,23,.45);overflow:hidden">
@@ -207,7 +141,7 @@ document.addEventListener('DOMContentLoaded', () => {
         Dukung pengembangan aplikasi untuk mendapatkan kode aktivasi (seikhlasnya).
       </div>
       <div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">
-        <a href="https://app.alijaya.com/donasi" target="_blank" class="btn btn-p" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#f59e0b,#d97706);border:none;color:#0f172a;font-weight:800;box-shadow:0 8px 20px rgba(245,158,11,0.35);">
+        <a href="https://hdri.site" target="_blank" class="btn btn-p" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#f59e0b,#d97706);border:none;color:#0f172a;font-weight:800;box-shadow:0 8px 20px rgba(245,158,11,0.35);">
           <i class="bi bi-heart-fill" style="color:#e11d48"></i> Donasi & Dapatkan Kode Aktivasi
         </a>
         <a href="/admin/sidebar-settings" class="btn btn-g" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px" onclick="hideLockedMenuNotice()">
@@ -252,108 +186,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  let v40CmdIndex = 0;
-  let v40CmdFiltered = [];
-
-  function buildV40CmdItems() {
-    const items = [];
-    document.querySelectorAll('#sidebar .sb-nav a.sb-item').forEach(a => {
-      const label = (a.querySelector('span')?.textContent || a.getAttribute('title') || '').trim();
-      const href = a.getAttribute('href') || '';
-      const icon = a.querySelector('i')?.className || 'bi bi-arrow-right-short';
-      if (label && href && href !== '#') {
-        items.push({ label, sub: href, icon, action: () => { a.click(); } });
-      }
-    });
-    items.push(
-      { label: 'Lipat / Buka Sidebar Dock', sub: 'Tampilan', icon: 'bi bi-layout-sidebar-inset', action: () => toggleSidebarDock() },
-      { label: 'Ganti Mode Terang / Gelap', sub: 'Tema', icon: 'bi bi-moon-stars-fill', action: () => toggleAppTheme() },
-      { label: 'Palet Warna: Emerald Gold', sub: 'Tema v40', icon: 'bi bi-palette-fill', action: () => setV40Palette('emerald') },
-      { label: 'Palet Warna: Plum Gold', sub: 'Tema v40', icon: 'bi bi-palette-fill', action: () => setV40Palette('plum') },
-      { label: 'Palet Warna: Burgundy Gold', sub: 'Tema v40', icon: 'bi bi-palette-fill', action: () => setV40Palette('burgundy') },
-      { label: 'Palet Warna: Crimson Gold', sub: 'Tema v40', icon: 'bi bi-palette-fill', action: () => setV40Palette('crimson') },
-      { label: 'Palet Warna: Ocean Gold', sub: 'Tema v40', icon: 'bi bi-palette-fill', action: () => setV40Palette('ocean') }
-    );
-    return items;
-  }
-
-  function openV40CommandPalette() {
-    const bd = document.getElementById('v40CmdBackdrop');
-    const inp = document.getElementById('v40CmdInput');
-    if (!bd || !inp) return;
-    bd.classList.add('open');
-    inp.value = '';
-    v40CmdIndex = 0;
-    renderV40CmdItems('');
-    setTimeout(() => inp.focus(), 30);
-  }
-
-  function closeV40CommandPalette() {
-    document.getElementById('v40CmdBackdrop')?.classList.remove('open');
-  }
-
-  function renderV40CmdItems(q) {
-    const listEl = document.getElementById('v40CmdList');
-    if (!listEl) return;
-    const needle = String(q || '').trim().toLowerCase();
-    const all = buildV40CmdItems();
-    v40CmdFiltered = all.filter(it => !needle || it.label.toLowerCase().includes(needle) || it.sub.toLowerCase().includes(needle)).slice(0, 14);
-    if (v40CmdIndex >= v40CmdFiltered.length) v40CmdIndex = 0;
-    if (!v40CmdFiltered.length) {
-      listEl.innerHTML = '<div style="padding:18px;text-align:center;color:var(--muted);font-size:13px;">Tidak ada menu atau aksi yang cocok.</div>';
-      return;
-    }
-    listEl.innerHTML = v40CmdFiltered.map((it, idx) => `
-      <div class="v40-cmd-item ${idx === v40CmdIndex ? 'selected' : ''}" onclick="execV40Cmd(${idx})">
-        <span style="display:flex;align-items:center;gap:10px;">
-          <i class="${it.icon}" style="color:var(--v40-gold);font-size:15px;"></i>
-          <strong>${it.label}</strong>
-        </span>
-        <span style="font-size:11px;color:var(--muted);font-family:monospace;">${it.sub}</span>
-      </div>
-    `).join('');
-  }
-
-  function execV40Cmd(idx) {
-    const it = v40CmdFiltered[idx];
-    closeV40CommandPalette();
-    if (it && typeof it.action === 'function') it.action();
-  }
-
   document.addEventListener('keydown', function(event) {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-      event.preventDefault();
-      const bd = document.getElementById('v40CmdBackdrop');
-      if (bd && bd.classList.contains('open')) closeV40CommandPalette();
-      else openV40CommandPalette();
-      return;
-    }
-    const bd = document.getElementById('v40CmdBackdrop');
-    if (bd && bd.classList.contains('open')) {
-      if (event.key === 'Escape') { closeV40CommandPalette(); return; }
-      if (event.key === 'ArrowDown') {
-        event.preventDefault();
-        v40CmdIndex = (v40CmdIndex + 1) % Math.max(v40CmdFiltered.length, 1);
-        renderV40CmdItems(document.getElementById('v40CmdInput')?.value || '');
-        return;
-      }
-      if (event.key === 'ArrowUp') {
-        event.preventDefault();
-        v40CmdIndex = (v40CmdIndex - 1 + Math.max(v40CmdFiltered.length, 1)) % Math.max(v40CmdFiltered.length, 1);
-        renderV40CmdItems(document.getElementById('v40CmdInput')?.value || '');
-        return;
-      }
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        execV40Cmd(v40CmdIndex);
-        return;
-      }
-    }
     if (event.key === 'Escape') hideLockedMenuNotice();
   });
 </script>
 <script src="/js/theme.js"></script>
-<script src="/js/soundbox.js"></script>
 
 <!-- Bottom Navigation (Mobile Only) -->
 <nav class="bottom-nav" id="bottomNav">

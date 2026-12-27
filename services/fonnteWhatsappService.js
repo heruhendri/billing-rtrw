@@ -172,8 +172,7 @@ async function processFonnteWebhook(data = {}) {
         senderPhone: phone,
         text: messageText,
         reply: reply,
-        senderName: customerName,
-        isFromWebhook: true
+        senderName: customerName
       });
       return { ok: true, handled: !!handled };
     }

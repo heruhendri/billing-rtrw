@@ -37,7 +37,6 @@
         <i class="bi bi-arrow-clockwise"></i>
         <span id="refresh-status">Auto</span>
       </button>
-      <a href="/noc" target="_blank" class="btn btn-sm" style="background:linear-gradient(135deg, #0284c7, #0369a1);color:#fff;border:none;box-shadow:0 0 10px rgba(2,132,199,0.35)" title="Buka Tampilan Khusus TV / Monitor NOC"><i class="bi bi-display"></i> NOC Display</a>
       <a href="#" onclick="downloadBackup(event)" class="btn btn-p btn-sm"><i class="bi bi-download"></i> <%= t('admin.mikrotik.backup_rsc', 'Backup RSC') %></a>
       <span class="adm-badge"><i class="bi bi-person-fill"></i> <%= (typeof session !== 'undefined' && session && session.isCashier) ? t('admin.role.cashier', 'Kasir') : t('admin.role.admin', 'Admin') %></span>
       <a href="/admin/logout" class="btn btn-g btn-sm"><i class="bi bi-box-arrow-left"></i></a>
@@ -50,7 +49,6 @@
       <a href="/admin/mikrotik" class="mtab <%= mTab==='monitoring' ? 'active' : '' %>"><i class="bi bi-router"></i> Monitoring</a>
       <a href="/admin/vouchers" class="mtab <%= mTab==='vouchers' ? 'active' : '' %>"><i class="bi bi-ticket-perforated"></i> Voucher Hotspot</a>
       <a href="/admin/routers" class="mtab <%= mTab==='routers' ? 'active' : '' %>"><i class="bi bi-hdd-network"></i> Router</a>
-      <a href="/noc" target="_blank" class="mtab" style="margin-left:auto;background:linear-gradient(135deg, rgba(59,130,246,0.15), rgba(0,242,254,0.15));border:1px solid rgba(0,242,254,0.35);color:#38bdf8" title="Buka Halaman Display NOC (Cocok untuk TV Kantor NOC)"><i class="bi bi-display"></i> NOC Live Wallboard <i class="bi bi-box-arrow-up-right small"></i></a>
     </div>
 
     <!-- Summary Cards -->
@@ -109,23 +107,11 @@
       <div class="card">
         <div class="card-hd">
           <h6><i class="bi bi-ethernet"></i> <%= t('admin.mikrotik.pppoe.title', 'Daftar PPPoE Secrets') %></h6>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <div class="sinput" style="max-width:220px">
+          <div style="display:flex;gap:10px;align-items:center">
+            <div class="sinput" style="max-width:280px">
               <i class="bi bi-search"></i>
-              <input type="text" class="fc" id="pppoe-list-search" placeholder="<%= t('admin.mikrotik.search_placeholder', 'Cari...') %>" onkeyup="filterTable('pppoe-list', this.value)">
+              <input type="text" class="fc" placeholder="<%= t('admin.mikrotik.search_placeholder', 'Cari...') %>" onkeyup="filterTable('pppoe-list', this.value)">
             </div>
-            <select class="fs" id="pppoe-list-status" style="width:120px" onchange="applyMtPagination('pppoe-list', true)" title="Filter status">
-              <option value="">Semua</option>
-              <option value="online">Online</option>
-              <option value="offline">Offline</option>
-              <option value="disabled">Disabled</option>
-            </select>
-            <select class="fs" id="pppoe-list-size" style="width:105px" onchange="applyMtPagination('pppoe-list', true)" title="Baris per halaman">
-              <option value="25">25 / hal</option>
-              <option value="50" selected>50 / hal</option>
-              <option value="100">100 / hal</option>
-              <option value="all">Semua</option>
-            </select>
             <button class="btn btn-p btn-sm" onclick="openAddSecret()"><i class="bi bi-plus-lg"></i> <%= t('admin.mikrotik.actions.add_secret', 'Tambah Secret') %></button>
           </div>
         </div>
@@ -139,7 +125,6 @@
             </tbody>
           </table>
         </div>
-        <div id="pppoe-list-pagination" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 16px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);"></div>
       </div>
     </div>
 
@@ -148,23 +133,11 @@
       <div class="card">
         <div class="card-hd">
           <h6><i class="bi bi-wifi"></i> <%= t('admin.mikrotik.hotspot.title', 'Daftar Hotspot Users') %></h6>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <div class="sinput" style="max-width:220px">
+          <div style="display:flex;gap:10px;align-items:center">
+            <div class="sinput" style="max-width:280px">
               <i class="bi bi-search"></i>
-              <input type="text" class="fc" id="hotspot-list-search" placeholder="<%= t('admin.mikrotik.search_placeholder', 'Cari...') %>" onkeyup="filterTable('hotspot-list', this.value)">
+              <input type="text" class="fc" placeholder="<%= t('admin.mikrotik.search_placeholder', 'Cari...') %>" onkeyup="filterTable('hotspot-list', this.value)">
             </div>
-            <select class="fs" id="hotspot-list-status" style="width:120px" onchange="applyMtPagination('hotspot-list', true)" title="Filter status">
-              <option value="">Semua</option>
-              <option value="online">Online</option>
-              <option value="offline">Offline</option>
-              <option value="disabled">Disabled</option>
-            </select>
-            <select class="fs" id="hotspot-list-size" style="width:105px" onchange="applyMtPagination('hotspot-list', true)" title="Baris per halaman">
-              <option value="25">25 / hal</option>
-              <option value="50" selected>50 / hal</option>
-              <option value="100">100 / hal</option>
-              <option value="all">Semua</option>
-            </select>
             <button class="btn btn-p btn-sm" onclick="openAddHotspot()"><i class="bi bi-plus-lg"></i> <%= t('admin.mikrotik.actions.add_user', 'Tambah User') %></button>
           </div>
         </div>
@@ -178,7 +151,6 @@
             </tbody>
           </table>
         </div>
-        <div id="hotspot-list-pagination" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 16px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);"></div>
       </div>
     </div>
 
@@ -588,102 +560,19 @@
   function closeModal(id){document.getElementById(id).classList.remove('show')}
 
   let filterTimeout;
-  const mtPageState = { 'pppoe-list': 1, 'hotspot-list': 1 };
-
   function filterTable(id, val) {
     clearTimeout(filterTimeout);
     filterTimeout = setTimeout(() => {
-      if (mtPageState[id] !== undefined) {
-        applyMtPagination(id, true);
-        return;
-      }
       const q = val.toLowerCase();
       const tbody = document.getElementById(id);
-      if (!tbody) return;
+      if(!tbody) return;
       const rows = tbody.getElementsByTagName('tr');
       for (let i = 0; i < rows.length; i++) {
         const text = rows[i].textContent.toLowerCase();
         rows[i].style.display = text.includes(q) ? '' : 'none';
       }
-    }, 180);
+    }, 200);
   }
-
-  function goMtPage(id, page) {
-    mtPageState[id] = page;
-    applyMtPagination(id, false);
-  }
-
-  function applyMtPagination(id, resetPage) {
-    const tbody = document.getElementById(id);
-    const bar = document.getElementById(id + '-pagination');
-    if (!tbody || !bar) return;
-
-    const allRows = Array.from(tbody.querySelectorAll('tr'));
-    // Abaikan baris loading / error / kosong (1 cell dengan colspan)
-    if (allRows.length === 1 && allRows[0].querySelector('td[colspan]')) {
-      bar.innerHTML = '';
-      return;
-    }
-
-    if (resetPage) mtPageState[id] = 1;
-    const q = (document.getElementById(id + '-search')?.value || '').trim().toLowerCase();
-    const statusFilter = (document.getElementById(id + '-status')?.value || '').trim().toLowerCase();
-    const sizeVal = document.getElementById(id + '-size')?.value || '50';
-    const pageSize = sizeVal === 'all' ? (allRows.length || 999999) : (parseInt(sizeVal, 10) || 50);
-
-    const matched = [];
-    allRows.forEach(row => {
-      const text = (row.textContent || '').toLowerCase();
-      let ok = !q || text.includes(q);
-      if (ok && statusFilter) {
-        if (statusFilter === 'online') ok = text.includes('online') || text.includes('active');
-        else if (statusFilter === 'offline') ok = text.includes('offline');
-        else if (statusFilter === 'disabled') ok = text.includes('disabled') || text.includes('nonaktif');
-      }
-      if (ok) matched.push(row);
-      else row.style.display = 'none';
-    });
-
-    const totalMatched = matched.length;
-    const totalPages = Math.max(1, Math.ceil(totalMatched / pageSize));
-    if (mtPageState[id] > totalPages) mtPageState[id] = totalPages;
-    if (mtPageState[id] < 1) mtPageState[id] = 1;
-
-    const startIdx = (mtPageState[id] - 1) * pageSize;
-    const endIdx = Math.min(totalMatched, startIdx + pageSize);
-
-    matched.forEach((row, idx) => {
-      row.style.display = (idx >= startIdx && idx < endIdx) ? '' : 'none';
-    });
-
-    const infoText = totalMatched === 0
-      ? `0 cocok dari ${allRows.length} data`
-      : `Menampilkan ${startIdx + 1}–${endIdx} dari ${totalMatched} data` + (totalMatched !== allRows.length ? ` (total ${allRows.length})` : '');
-
-    let btns = '';
-    if (totalPages > 1) {
-      const cur = mtPageState[id];
-      btns += `<button type="button" class="btn btn-g btn-sm" ${cur <= 1 ? 'disabled' : ''} onclick="goMtPage('${id}', ${cur - 1})" style="padding:3px 9px;font-size:11px;"><i class="bi bi-chevron-left"></i></button>`;
-      const startP = Math.max(1, cur - 2);
-      const endP = Math.min(totalPages, startP + 4);
-      for (let p = startP; p <= endP; p++) {
-        btns += `<button type="button" class="btn ${p === cur ? 'btn-p' : 'btn-g'} btn-sm" onclick="goMtPage('${id}', ${p})" style="padding:3px 10px;font-size:11px;">${p}</button>`;
-      }
-      btns += `<button type="button" class="btn btn-g btn-sm" ${cur >= totalPages ? 'disabled' : ''} onclick="goMtPage('${id}', ${cur + 1})" style="padding:3px 9px;font-size:11px;"><i class="bi bi-chevron-right"></i></button>`;
-    }
-
-    bar.innerHTML = `<div>${infoText}</div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">${btns}</div>`;
-  }
-
-  // Auto-paginate begitu data PPPoE / Hotspot selesai dirender
-  window.addEventListener('DOMContentLoaded', () => {
-    ['pppoe-list', 'hotspot-list'].forEach(id => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const obs = new MutationObserver(() => applyMtPagination(id, false));
-      obs.observe(el, { childList: true });
-    });
-  });
 
   function filterModalTable(tbodyId, val) {
     const q = val.toLowerCase();

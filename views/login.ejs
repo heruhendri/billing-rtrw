@@ -11,9 +11,6 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0f172a">
@@ -80,7 +77,7 @@
 
     /* Navbar */
     .custom-navbar {
-      background: rgba(15, 23, 42, 0.94);
+      background: rgba(15, 23, 42, 0.92);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border-color);
@@ -123,119 +120,6 @@
       transform: translateY(-2px);
       box-shadow: 0 8px 22px rgba(99, 102, 241, 0.5);
       color: #fff;
-    }
-
-    /* Live Network Status Badge - High Contrast & Crisp */
-    .net-badge-base {
-      padding: 6px 14px;
-      font-size: 0.85rem;
-      letter-spacing: 0.2px;
-      transition: all 0.3s ease;
-    }
-    .net-badge-normal {
-      background: rgba(16, 185, 129, 0.16) !important;
-      border: 1px solid rgba(52, 211, 153, 0.45) !important;
-    }
-    .net-badge-normal .net-label {
-      color: #6ee7b7 !important; /* Hijau mint cerah, sangat kontras & terbaca */
-      font-weight: 700 !important;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-    }
-    .net-badge-normal .pulse-dot {
-      background-color: #34d399 !important;
-      box-shadow: 0 0 10px #34d399 !important;
-    }
-
-    .net-badge-warning {
-      background: rgba(245, 158, 11, 0.16) !important;
-      border: 1px solid rgba(251, 191, 36, 0.45) !important;
-    }
-    .net-badge-warning .net-label {
-      color: #fde047 !important; /* Kuning cerah */
-      font-weight: 700 !important;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-    }
-    .net-badge-warning .pulse-dot {
-      background-color: #facc15 !important;
-      box-shadow: 0 0 10px #facc15 !important;
-    }
-
-    .net-badge-danger {
-      background: rgba(239, 68, 68, 0.16) !important;
-      border: 1px solid rgba(248, 113, 113, 0.45) !important;
-    }
-    .net-badge-danger .net-label {
-      color: #fca5a5 !important; /* Merah muda cerah */
-      font-weight: 700 !important;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-    }
-    .net-badge-danger .pulse-dot {
-      background-color: #f87171 !important;
-      box-shadow: 0 0 10px #f87171 !important;
-    }
-
-    /* Live Network Pulse Dot */
-    .pulse-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      display: inline-block;
-      animation: pulseAnimation 2s infinite;
-      flex-shrink: 0;
-    }
-    @keyframes pulseAnimation {
-      0% { transform: scale(0.95); opacity: 0.8; }
-      50% { transform: scale(1.25); opacity: 1; }
-      100% { transform: scale(0.95); opacity: 0.8; }
-    }
-
-    /* Announcement Banner */
-    .portal-announcement-banner {
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      font-size: 0.92rem;
-      position: relative;
-      z-index: 1020;
-    }
-
-    /* Mobile Quick Actions Bar */
-    .mobile-action-bar {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      margin-bottom: 24px;
-    }
-
-    .mobile-action-item {
-      background: rgba(30, 41, 59, 0.85);
-      border: 1px solid var(--border-color);
-      border-radius: 14px;
-      padding: 12px 6px;
-      text-align: center;
-      text-decoration: none;
-      color: #ffffff;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s ease;
-    }
-
-    .mobile-action-item:hover, .mobile-action-item:active {
-      background: rgba(99, 102, 241, 0.3);
-      border-color: rgba(99, 102, 241, 0.6);
-      color: #ffffff;
-      transform: translateY(-2px);
-    }
-
-    .mobile-action-item i {
-      font-size: 1.35rem;
-    }
-
-    .mobile-action-item span {
-      font-size: 0.72rem;
-      font-weight: 600;
-      white-space: nowrap;
     }
 
     /* Hero Section */
@@ -517,10 +401,6 @@
       text-decoration: none;
       text-align: center;
       transition: all 0.3s ease;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
     }
 
     .btn-pkg-action:hover {
@@ -528,31 +408,6 @@
       border-color: transparent;
       color: #ffffff;
       box-shadow: 0 8px 20px rgba(99, 102, 241, 0.4);
-    }
-
-    .btn-pkg-wa {
-      background: rgba(37, 211, 102, 0.15);
-      border: 1px solid rgba(37, 211, 102, 0.35);
-      color: #4ade80;
-      border-radius: 12px;
-      padding: 10px;
-      font-weight: 600;
-      font-size: 0.9rem;
-      text-decoration: none;
-      text-align: center;
-      transition: all 0.2s ease;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      margin-top: 8px;
-    }
-
-    .btn-pkg-wa:hover {
-      background: #25d366;
-      border-color: #25d366;
-      color: #ffffff;
-      box-shadow: 0 6px 18px rgba(37, 211, 102, 0.35);
     }
 
     /* Features Highlight Cards */
@@ -634,54 +489,6 @@
       flex-shrink: 0;
     }
 
-    /* Floating WhatsApp Button */
-    .floating-wa-btn {
-      position: fixed;
-      bottom: 24px;
-      right: 24px;
-      background: #25d366;
-      color: #ffffff !important;
-      border-radius: 50px;
-      padding: 12px 20px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      box-shadow: 0 10px 25px rgba(37, 211, 102, 0.4);
-      z-index: 999;
-      text-decoration: none;
-      transition: transform 0.2s, box-shadow 0.2s;
-    }
-
-    .floating-wa-btn:hover {
-      transform: translateY(-3px) scale(1.03);
-      box-shadow: 0 14px 30px rgba(37, 211, 102, 0.55);
-      color: #ffffff;
-    }
-
-    /* Social Media Pills */
-    .social-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(30, 41, 59, 0.7);
-      border: 1px solid var(--border-color);
-      color: #e2e8f0;
-      padding: 6px 14px;
-      border-radius: 30px;
-      font-size: 0.88rem;
-      text-decoration: none;
-      transition: all 0.2s ease;
-    }
-
-    .social-pill:hover {
-      background: rgba(99, 102, 241, 0.25);
-      border-color: rgba(99, 102, 241, 0.5);
-      color: #ffffff;
-      transform: translateY(-2px);
-    }
-
     /* Footer */
     .site-footer {
       background: #070a12;
@@ -730,10 +537,10 @@
         font-size: 2.2rem;
       }
       .hero-section {
-        padding: 25px 0 50px;
+        padding: 30px 0 50px;
       }
       .login-card-container {
-        margin-top: 35px;
+        margin-top: 40px;
       }
       .section-title {
         font-size: 1.8rem;
@@ -753,561 +560,181 @@
       .hero-stats {
         grid-template-columns: 1fr 1fr;
       }
-      .floating-wa-btn span {
-        display: none;
-      }
-      .floating-wa-btn {
-        padding: 12px 14px;
-        border-radius: 50%;
-      }
-    }
-
-    /* ═══════════════════════════════════════════════════════════════════════════
-       KEYSTONE v40 / GLASSY EMERALD & CHAMPAGNE GOLD THEME LAYER (Pure UI)
-       ═══════════════════════════════════════════════════════════════════════════ */
-    :root {
-      --primary: #10b981;
-      --primary-hover: #059669;
-      --secondary: #0d9488;
-      --accent: #e5c07b;
-      --gold: #e5c07b;
-      --gold-soft: rgba(229, 192, 123, 0.16);
-      --gold-border: rgba(229, 192, 123, 0.38);
-      --bg-dark: #080d14;
-      --bg-card: rgba(16, 24, 34, 0.74);
-      --bg-card-hover: rgba(18, 28, 40, 0.88);
-      --border-color: rgba(255, 255, 255, 0.11);
-    }
-
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background-color: var(--bg-dark);
-      background-image:
-        radial-gradient(900px 520px at 14% 6%, rgba(16, 185, 129, 0.20) 0%, transparent 62%),
-        radial-gradient(760px 460px at 88% 18%, rgba(229, 192, 123, 0.14) 0%, transparent 58%),
-        radial-gradient(700px 440px at 50% 88%, rgba(13, 148, 136, 0.14) 0%, transparent 56%);
-      background-attachment: fixed;
-    }
-
-    .custom-navbar {
-      background: rgba(10, 16, 24, 0.82);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
-      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
-      padding: 8px 0;
-    }
-
-    .custom-navbar .navbar-brand {
-      padding: 0;
-      margin-right: 0.75rem;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .custom-navbar .navbar-brand img {
-      height: 32px;
-    }
-
-    .custom-navbar .navbar-brand span {
-      font-size: 1rem !important;
-      letter-spacing: -0.01em;
-    }
-
-    .custom-navbar .net-badge-base {
-      padding: 4px 10px;
-      font-size: 0.75rem;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .custom-navbar .nav-link {
-      font-size: 0.86rem;
-      padding: 6px 10px !important;
-      white-space: nowrap;
-    }
-
-    .nav-link:hover, .nav-link.active {
-      background: var(--gold-soft);
-      color: var(--gold) !important;
-    }
-
-    .custom-navbar .navbar-actions {
-      flex-shrink: 0;
-    }
-
-    .custom-navbar .navbar-actions .btn {
-      white-space: nowrap;
-      font-size: 0.82rem;
-      padding: 6px 12px !important;
-      border-radius: 10px !important;
-      line-height: 1.25;
-    }
-
-    /* Hero single-row CTA & 4-card stats (mobile responsive) */
-    .hero-cta-row {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
-      max-width: 600px;
-    }
-    .hero-cta-row .btn {
-      width: 100%;
-      min-width: 0 !important;
-      white-space: nowrap;
-      padding: 12px 14px !important;
-      font-size: 0.94rem !important;
-      border-radius: 12px !important;
-    }
-    .hero-section .hero-stats {
-      display: grid !important;
-      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-      gap: 10px !important;
-      max-width: 600px !important;
-    }
-    .hero-section .hero-stats .stat-item {
-      padding: 12px 10px !important;
-      text-align: center;
-      min-width: 0;
-    }
-    .hero-section .hero-stats .stat-number {
-      font-size: 1.05rem !important;
-      white-space: nowrap;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-    }
-    .hero-section .hero-stats .stat-label {
-      font-size: 0.76rem !important;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    @media (max-width: 575.98px) {
-      .hero-cta-row {
-        grid-template-columns: 1fr;
-        max-width: 100%;
-      }
-      .hero-section .hero-stats {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        max-width: 100% !important;
-      }
-    }
-
-    .glass-card {
-      background: var(--bg-card);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      border: 1px solid var(--border-color);
-      border-radius: 24px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-      position: relative;
-      overflow: hidden;
-    }
-
-    .glass-card::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 18%;
-      right: 18%;
-      height: 1.5px;
-      background: linear-gradient(90deg, transparent, var(--gold), var(--primary), transparent);
-      opacity: 0.72;
-      pointer-events: none;
-    }
-
-    .glass-card:hover {
-      background: var(--bg-card-hover);
-      border-color: var(--gold-border);
-      box-shadow: 0 28px 66px rgba(0, 0, 0, 0.58), 0 0 0 1px var(--gold-soft);
-    }
-
-    .hero-badge,
-    .section-title-badge {
-      background: var(--gold-soft);
-      border: 1px solid var(--gold-border);
-      color: var(--gold);
-    }
-
-    .stat-item {
-      background: rgba(16, 24, 34, 0.68);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.10);
-      border-radius: 16px;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
-    }
-
-    .stat-number {
-      color: var(--gold);
-    }
-
-    .login-card-header {
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(229, 192, 123, 0.14) 100%);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
-      border-top-left-radius: 24px;
-      border-top-right-radius: 24px;
-    }
-
-    .form-control {
-      background: rgba(8, 13, 20, 0.72);
-      border: 1.5px solid rgba(255, 255, 255, 0.13);
-      border-radius: 14px;
-    }
-
-    .form-control:focus {
-      background: rgba(12, 20, 30, 0.92);
-      border-color: var(--gold);
-      box-shadow: 0 0 0 3px var(--gold-soft);
-    }
-
-    .form-floating > .form-control:focus ~ label,
-    .form-floating > .form-control:not(:placeholder-shown) ~ label {
-      color: var(--gold);
-    }
-
-    .btn-portal-access,
-    .btn-submit-login {
-      background: linear-gradient(135deg, #10b981 0%, #059669 55%, #0d9488 100%);
-      box-shadow: 0 10px 24px rgba(16, 185, 129, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-      border-radius: 14px;
-    }
-
-    .btn-portal-access:hover,
-    .btn-submit-login:hover {
-      box-shadow: 0 14px 30px rgba(16, 185, 129, 0.46);
-      filter: brightness(1.06);
-    }
-
-    .btn-quick-tool,
-    .mobile-action-item {
-      background: rgba(16, 24, 34, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.11);
-      backdrop-filter: blur(12px);
-    }
-
-    .btn-quick-tool:hover,
-    .mobile-action-item:hover,
-    .mobile-action-item:active {
-      background: var(--gold-soft);
-      border-color: var(--gold-border);
-      color: #ffffff;
-    }
-
-    .pkg-badge-popular {
-      top: 14px;
-      right: 16px;
-      z-index: 3;
-      background: linear-gradient(135deg, #e5c07b 0%, #d97706 100%);
-      color: #0b1117;
-      box-shadow: 0 6px 18px rgba(229, 192, 123, 0.4);
-    }
-
-    .pkg-speed-tag {
-      background: rgba(16, 185, 129, 0.16);
-      border: 1px solid rgba(16, 185, 129, 0.34);
-      color: #6ee7b7;
-      border-radius: 999px;
-    }
-
-    .btn-pkg-action:hover {
-      background: linear-gradient(135deg, #10b981 0%, #0d9488 100%);
-      box-shadow: 0 10px 24px rgba(16, 185, 129, 0.38);
-    }
-
-    .feature-icon-wrapper {
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(229, 192, 123, 0.16) 100%);
-      border: 1px solid var(--gold-border);
-      color: var(--gold);
     }
   </style>
 </head>
 
 <body>
 
-  <% 
-    // Status Jaringan Dinamis
-    const netStatus = settings.portal_network_status || 'normal';
-    let netBadgeClass = 'net-badge-normal';
-    let netDefaultText = 'Semua Layanan Jaringan Normal';
-    if (netStatus === 'maintenance') {
-      netBadgeClass = 'net-badge-warning';
-      netDefaultText = 'Pemeliharaan Jaringan Terjadwal';
-    } else if (netStatus === 'issue') {
-      netBadgeClass = 'net-badge-danger';
-      netDefaultText = 'Sedang Ada Kendala Teknis';
-    }
-    const netText = (settings.portal_network_status_text || '').trim() || netDefaultText;
-  %>
-
   <!-- Header / Navbar Section -->
   <nav class="navbar navbar-expand-lg sticky-top custom-navbar">
-    <div class="container-xl">
+    <div class="container">
       <a class="navbar-brand d-flex align-items-center gap-2" href="#">
         <img src="/img/logo.png" alt="Logo" onerror="this.style.display='none'">
         <span class="fw-bold fs-5 text-white"><%= settings.company_header || 'Portal ISP' %></span>
       </a>
 
-      <!-- Network Status Badge in Navbar (Desktop XL+) -->
-      <div class="d-none d-xl-inline-flex align-items-center gap-2 rounded-pill net-badge-base ms-1 <%= netBadgeClass %>" title="<%= netText %>">
-        <span class="pulse-dot"></span>
-        <span class="net-label"><%= netText %></span>
-      </div>
-
-      <button class="navbar-toggler border-0 text-white py-1" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent"
+      <button class="navbar-toggler border-0 text-white" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent"
         aria-controls="navbarContent" aria-expanded="false" aria-label="Toggle navigation">
-        <i class="bi bi-list fs-3"></i>
+        <i class="bi bi-list fs-2"></i>
       </button>
 
       <div class="collapse navbar-collapse" id="navbarContent">
-        <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-1 align-items-lg-center">
+        <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-1">
           <li class="nav-item">
-            <a class="nav-link active" href="#hero">Beranda</a>
+            <a class="nav-link active" href="#hero"><i class="bi bi-house-door me-1"></i> Beranda</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link" href="#packages">Paket</a>
+            <a class="nav-link" href="#packages"><i class="bi bi-wifi me-1"></i> Paket & Tarif</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link" href="#features">Keunggulan</a>
+            <a class="nav-link" href="#features"><i class="bi bi-shield-check me-1"></i> Keunggulan</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link" href="#services">Layanan</a>
+            <a class="nav-link" href="#services"><i class="bi bi-grid me-1"></i> Layanan Cepat</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link" href="#contact-info">Informasi</a>
+            <a class="nav-link" href="#contact-info"><i class="bi bi-headset me-1"></i> Informasi</a>
           </li>
         </ul>
 
-        <div class="navbar-actions d-flex align-items-center gap-2 mt-3 mt-lg-0">
-          <button type="button" id="btn-install-pwa-nav" class="btn btn-warning btn-sm fw-bold d-inline-flex align-items-center shadow-sm" onclick="triggerPwaInstall()">
-            <i class="bi bi-download me-1"></i> Install
+        <div class="d-flex align-items-center gap-2 mt-3 mt-lg-0">
+          <button type="button" id="btn-install-pwa-nav" class="btn btn-warning btn-sm rounded-3 px-3 py-2 fw-bold d-inline-flex align-items-center shadow-sm" onclick="triggerPwaInstall()">
+            <i class="bi bi-download me-1"></i> Install Aplikasi
           </button>
-          <a href="/customer/check-billing" class="btn btn-outline-light btn-sm" onclick="openCheckBillingModal(event)">
-            <i class="bi bi-receipt me-1"></i> Tagihan
+          <a href="/customer/check-billing" class="btn btn-outline-light btn-sm rounded-3 px-3 py-2">
+            <i class="bi bi-receipt me-1"></i> Cek Tagihan
           </a>
-          <button type="button" class="btn btn-portal-access btn-sm" data-bs-toggle="modal" data-bs-target="#loginModal">
-            <i class="bi bi-box-arrow-in-right me-1"></i> Masuk
-          </button>
+          <a href="#login-section" class="btn btn-portal-access btn-sm">
+            <i class="bi bi-box-arrow-in-right me-1"></i> Masuk Portal
+          </a>
         </div>
       </div>
     </div>
   </nav>
 
-  <!-- Dynamic Announcement / Maintenance Banner -->
-  <% if (settings.portal_banner_enabled && settings.portal_banner_text) { 
-    const bType = settings.portal_banner_type || 'info';
-    let alertCls = 'bg-info bg-opacity-15 text-info border-info border-opacity-30';
-    let bIcon = 'bi-info-circle-fill';
-    if (bType === 'warning') {
-      alertCls = 'bg-warning bg-opacity-20 text-warning border-warning border-opacity-40';
-      bIcon = 'bi-exclamation-triangle-fill';
-    } else if (bType === 'danger') {
-      alertCls = 'bg-danger bg-opacity-20 text-danger border-danger border-opacity-40';
-      bIcon = 'bi-exclamation-octagon-fill';
-    } else if (bType === 'success') {
-      alertCls = 'bg-success bg-opacity-20 text-success border-success border-opacity-40';
-      bIcon = 'bi-megaphone-fill';
-    }
-  %>
-    <div class="portal-announcement-banner border-bottom py-2 px-3 <%= alertCls %>" id="portalAnnouncement">
-      <div class="container d-flex align-items-center justify-content-between gap-3">
-        <div class="d-flex align-items-center gap-2 small fw-semibold">
-          <i class="bi <%= bIcon %> fs-6 flex-shrink-0"></i>
-          <span><%= settings.portal_banner_text %></span>
-        </div>
-        <button type="button" class="btn-close btn-close-white small flex-shrink-0" style="font-size:0.75rem;" onclick="document.getElementById('portalAnnouncement').style.display='none'"></button>
-      </div>
-    </div>
-  <% } %>
-
-  <!-- Hero Section with Optional Admin-Uploaded Background (Left Scrim + Right Clear) -->
-  <%
-    const heroBgUrl = String(settings.portal_hero_bg_url || '').trim();
-    const heroOverlayMode = String(settings.portal_hero_bg_overlay || 'normal').trim().toLowerCase();
-    let heroOverlayAlpha = 0.84;
-    let heroMidAlpha = 0.56;
-    if (heroOverlayMode === 'light') {
-      heroOverlayAlpha = 0.65;
-      heroMidAlpha = 0.34;
-    } else if (heroOverlayMode === 'dark') {
-      heroOverlayAlpha = 0.94;
-      heroMidAlpha = 0.72;
-    }
-    const heroSectionStyle = heroBgUrl
-      ? `position:relative; background-image: linear-gradient(90deg, rgba(8,13,20,${heroOverlayAlpha.toFixed(2)}) 0%, rgba(8,13,20,${heroMidAlpha.toFixed(2)}) 48%, rgba(8,13,20,0.08) 72%, rgba(8,13,20,0) 100%), url('${heroBgUrl}'); background-size: cover; background-position: center right; background-repeat: no-repeat; padding: 72px 0 68px; border-bottom: 1px solid rgba(255,255,255,0.08);`
-      : `position:relative; padding: 64px 0 60px; border-bottom: 1px solid rgba(255,255,255,0.06);`;
-  %>
-  <section class="hero-section" id="hero" style="<%= heroSectionStyle %>">
-    <div class="container" style="position:relative; z-index:2;">
-
-      <!-- Mobile Quick Actions & Status (Visible only on mobile/tablet) -->
-      <div class="d-block d-lg-none mb-4">
-        <!-- Mobile Network Status Badge -->
-        <div class="d-inline-flex align-items-center gap-2 rounded-pill net-badge-base mb-3 <%= netBadgeClass %>">
-          <span class="pulse-dot"></span>
-          <span class="net-label"><%= netText %></span>
-        </div>
-
-        <div class="mobile-action-bar">
-          <a href="javascript:void(0)" class="mobile-action-item" data-bs-toggle="modal" data-bs-target="#loginModal">
-            <i class="bi bi-box-arrow-in-right text-primary"></i>
-            <span>Masuk</span>
-          </a>
-          <a href="/customer/check-billing" class="mobile-action-item" onclick="openCheckBillingModal(event)">
-            <i class="bi bi-receipt text-info"></i>
-            <span>Cek Tagihan</span>
-          </a>
-          <a href="/customer/voucher" class="mobile-action-item">
-            <i class="bi bi-ticket-perforated text-warning"></i>
-            <span>Beli Voucher</span>
-          </a>
-          <a href="#packages" class="mobile-action-item">
-            <i class="bi bi-wifi text-success"></i>
-            <span>Paket</span>
-          </a>
-        </div>
-      </div>
-
+  <!-- Hero & Login Section -->
+  <section class="hero-section" id="hero">
+    <div class="container">
       <div class="row align-items-center">
-        <div class="col-lg-8 col-xl-7 text-start">
+
+        <!-- Left Column: Company Value Proposition -->
+        <div class="col-lg-7 mb-5 mb-lg-0">
           <div class="hero-badge">
             <i class="bi bi-lightning-charge-fill text-warning"></i>
-            <span><%= settings.portal_hero_badge || 'Internet Fiber Optic Super Cepat & Unlimited' %></span>
+            <span>Internet Fiber Optic Super Cepat & Unlimited</span>
           </div>
 
-          <h1 class="hero-title" style="max-width: 640px;">
-            <%= settings.portal_hero_title || 'Nikmati Koneksi Internet Terbaik Tanpa Batas Kuota' %>
+          <h1 class="hero-title">
+            Nikmati Koneksi Internet Terbaik Tanpa Batas Kuota
           </h1>
 
-          <p class="hero-subtitle" style="max-width: 580px;">
-            <% if (settings.portal_hero_subtitle) { %>
-              <%= settings.portal_hero_subtitle %>
-            <% } else { %>
-              Selamat datang di portal resmi <strong><%= settings.company_header || 'Portal ISP' %></strong>. Kami menyediakan jaringan internet ultra cepat, stabil, dan terjangkau untuk kebutuhan rumah tangga, bisnis, gaming, hingga hiburan keluarga Anda.
-            <% } %>
+          <p class="hero-subtitle">
+            Selamat datang di portal resmi <strong><%= settings.company_header %></strong>. Kami menyediakan jaringan internet ultra cepat, stabil, dan terjangkau untuk kebutuhan rumah tangga, bisnis, gaming, hingga hiburan keluarga Anda.
           </p>
 
-          <div class="hero-cta-row mb-3">
-            <button type="button" class="btn btn-portal-access fw-bold shadow-lg d-inline-flex align-items-center justify-content-center" data-bs-toggle="modal" data-bs-target="#loginModal">
-              <i class="bi bi-box-arrow-in-right me-2"></i> Masuk Portal
-            </button>
-            <a href="/customer/register" class="btn btn-warning fw-bold shadow-lg text-dark d-inline-flex align-items-center justify-content-center">
-              <i class="bi bi-person-plus-fill me-2"></i> Daftar Baru
+          <div class="d-flex flex-wrap gap-3 mb-4" style="max-width: 620px;">
+            <a href="/customer/register" class="btn btn-primary btn-lg rounded-3 fw-bold px-4 py-3 shadow-lg flex-fill d-inline-flex align-items-center justify-content-center" style="background: linear-gradient(135deg, #6366f1 0%, #3b82f6 100%); border: none; min-width: 260px;">
+              <i class="bi bi-person-plus-fill me-2 fs-5"></i> Daftar Pasang Baru
             </a>
-            <a href="/customer/check-billing" class="btn btn-outline-light fw-bold d-inline-flex align-items-center justify-content-center" onclick="openCheckBillingModal(event)" style="border-color: rgba(255, 255, 255, 0.28); background: rgba(16, 24, 34, 0.58); backdrop-filter: blur(8px);">
-              <i class="bi bi-receipt me-2"></i> Cek Tagihan
+            <button type="button" id="btn-install-pwa-hero" class="btn btn-warning btn-lg rounded-3 fw-bold px-4 py-3 shadow-lg text-dark flex-fill d-inline-flex align-items-center justify-content-center" style="min-width: 260px;" onclick="triggerPwaInstall()">
+              <i class="bi bi-download me-2 fs-5"></i> Install Aplikasi Pelanggan
+            </button>
+            <a href="/customer/check-billing" class="btn btn-outline-light btn-lg rounded-3 fw-bold px-4 py-3 w-100 d-inline-flex align-items-center justify-content-center mt-1" style="border-color: rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.05);">
+              <i class="bi bi-receipt me-2 fs-5"></i> Cek Tagihan Saya
             </a>
           </div>
 
-          <div class="mb-4">
-            <button type="button" id="btn-install-pwa-hero" class="btn btn-sm btn-outline-light rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-2" style="border-color: rgba(229,192,123,0.45); color:#e5c07b; background: rgba(8,13,20,0.52);" onclick="triggerPwaInstall()">
-              <i class="bi bi-download"></i> Install Aplikasi Pelanggan
-            </button>
-          </div>
-
-          <!-- Highlight Badges (Editable) -->
+          <!-- Highlight Badges -->
           <div class="hero-stats">
             <div class="stat-item">
-              <div class="stat-number"><i class="bi bi-speedometer2 text-info"></i><span><%= settings.portal_stat_1_val || '100%' %></span></div>
-              <div class="stat-label"><%= settings.portal_stat_1_label || 'Fiber Optic' %></div>
+              <div class="stat-number"><i class="bi bi-speedometer2 text-info me-1"></i> 100%</div>
+              <div class="stat-label">Fiber Optic</div>
             </div>
             <div class="stat-item">
-              <div class="stat-number"><i class="bi bi-infinity text-success"></i><span><%= settings.portal_stat_2_val || 'No FUP' %></span></div>
-              <div class="stat-label"><%= settings.portal_stat_2_label || 'Bebas Kuota' %></div>
+              <div class="stat-number"><i class="bi bi-infinity text-success me-1"></i> No FUP</div>
+              <div class="stat-label">Bebas Kuota</div>
             </div>
             <div class="stat-item">
-              <div class="stat-number"><i class="bi bi-shield-lock-fill text-warning"></i><span><%= settings.portal_stat_3_val || '99.9%' %></span></div>
-              <div class="stat-label"><%= settings.portal_stat_3_label || 'Uptime SLA' %></div>
+              <div class="stat-number"><i class="bi bi-shield-lock-fill text-warning me-1"></i> 99.9%</div>
+              <div class="stat-label">Uptime SLA</div>
             </div>
             <div class="stat-item">
-              <div class="stat-number"><i class="bi bi-headset text-primary"></i><span><%= settings.portal_stat_4_val || '24/7' %></span></div>
-              <div class="stat-label"><%= settings.portal_stat_4_label || 'Bantuan CS' %></div>
+              <div class="stat-number"><i class="bi bi-headset text-primary me-1"></i> 24/7</div>
+              <div class="stat-label">Bantuan CS</div>
             </div>
           </div>
         </div>
+
+        <!-- Right Column: Portal Pelanggan Login Box -->
+        <div class="col-lg-5 login-card-container" id="login-section">
+          <div class="glass-card shadow-2xl">
+            <div class="login-card-header">
+              <div class="d-inline-flex align-items-center justify-content-center bg-dark bg-opacity-50 border border-secondary border-opacity-25 rounded-circle p-3 mb-2" style="width:70px; height:70px;">
+                <img src="/img/logo.png" alt="Logo" style="width:40px; height:40px; object-fit:contain;" onerror="this.src='/favicon.ico'; this.onerror=null;">
+              </div>
+              <h4 class="fw-bold mb-1 text-white"><%= t('customer.portal_title', 'Portal Pelanggan') %></h4>
+              <p class="small text-white opacity-75 mb-0"><%= settings.company_header %></p>
+            </div>
+
+            <div class="login-card-body">
+              <form method="POST" action="/customer/login">
+                <div class="form-floating">
+                  <input type="text" class="form-control" id="phone" name="phone" placeholder="<%= t('customer.id_tag_placeholder', 'Masukkan ID/Tag Pelanggan') %>" required autofocus>
+                  <label for="phone">
+                    <i class="bi bi-person-badge me-2"></i><%= t('customer.id_tag', 'ID/Tag Pelanggan / No. HP') %>
+                  </label>
+                </div>
+
+                <div class="text-center mb-3 small" style="color: #cbd5e1;">
+                  <i class="bi bi-info-circle me-1"></i>
+                  Masukkan ID pelanggan / Nomor WhatsApp terdaftar
+                </div>
+
+                <% if (settings.login_otp_enabled) { %>
+                  <div class="alert alert-info py-2 px-3 mb-3 small border-0 bg-info bg-opacity-15 text-info rounded-3 text-center fw-semibold">
+                    <i class="bi bi-whatsapp me-1"></i> <%= t('customer.otp_sent_via_wa', 'Kode OTP akan dikirim via WhatsApp') %>
+                  </div>
+                <% } %>
+
+                <button type="submit" class="btn btn-submit-login">
+                  <i class="bi bi-box-arrow-in-right me-2"></i><%= t('customer.sign_in', 'Masuk Ke Portal') %>
+                </button>
+              </form>
+
+              <% if (error) { %>
+                <div class="alert alert-danger mt-3 py-2 px-3 text-center small rounded-3 border-danger border-opacity-25 fw-semibold">
+                  <i class="bi bi-exclamation-triangle me-2"></i>
+                  <%= error === 'Nomor HP tidak valid atau belum terdaftar.' ? 'ID/Tag tidak valid atau belum terdaftar.' : error %>
+                </div>
+              <% } %>
+
+              <!-- Fast Tool Shortcuts -->
+              <div class="quick-tools-grid">
+                <a href="/customer/check-billing" class="btn-quick-tool">
+                  <i class="bi bi-receipt text-info fs-5"></i> Cek Tagihan
+                </a>
+                <a href="/customer/voucher" class="btn-quick-tool">
+                  <i class="bi bi-ticket-perforated text-warning fs-5"></i> Beli Voucher
+                </a>
+              </div>
+
+              <div class="text-center mt-4 pt-2 border-top border-secondary border-opacity-20">
+                <p class="mb-0 small" style="color: #cbd5e1;">
+                  <%= t('customer.not_subscribed', 'Belum berlangganan?') %>
+                  <a href="/customer/register" class="fw-bold text-decoration-none ms-1" style="color: #a5b4fc;">
+                    <%= t('customer.register_new', 'Daftar Pemasangan Baru') %> <i class="bi bi-arrow-right"></i>
+                  </a>
+                </p>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
       </div>
     </div>
   </section>
-
-  <!-- Modal Popup Login Pelanggan -->
-  <div class="modal fade" id="loginModal" tabindex="-1" aria-labelledby="loginModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
-      <div class="modal-content glass-card border-0 shadow-2xl" style="background: rgba(16, 24, 34, 0.94); border-radius: 24px; overflow: hidden;">
-        <button type="button" class="btn-close btn-close-white position-absolute top-0 end-0 m-3" data-bs-dismiss="modal" aria-label="Tutup" style="z-index: 10;"></button>
-        <div class="login-card-header">
-          <div class="d-inline-flex align-items-center justify-content-center bg-dark bg-opacity-50 border border-secondary border-opacity-25 rounded-circle p-3 mb-2" style="width:66px; height:66px;">
-            <img src="/img/logo.png" alt="Logo" style="width:38px; height:38px; object-fit:contain;" onerror="this.src='/favicon.ico'; this.onerror=null;">
-          </div>
-          <h4 class="fw-bold mb-1 text-white" id="loginModalLabel"><%= t('customer.portal_title', 'Portal Pelanggan') %></h4>
-          <p class="small text-white opacity-75 mb-0"><%= settings.company_header || 'Portal Pelanggan' %></p>
-        </div>
-
-        <div class="login-card-body">
-          <form method="POST" action="/customer/login">
-            <div class="form-floating">
-              <input type="text" class="form-control" id="phone" name="phone" placeholder="<%= t('customer.id_tag_placeholder', 'Masukkan ID/Tag Pelanggan') %>" required>
-              <label for="phone">
-                <i class="bi bi-person-badge me-2"></i><%= t('customer.id_tag', 'ID/Tag Pelanggan / No. HP') %>
-              </label>
-            </div>
-
-            <div class="d-flex justify-content-between align-items-center mb-3 small" style="color: #cbd5e1;">
-              <span><i class="bi bi-info-circle me-1"></i> Masukkan ID pelanggan / HP</span>
-              <% if (settings.company_phone) { %>
-                <a href="https://wa.me/<%= String(settings.company_phone).replace(/\D/g,'') %>?text=<%= encodeURIComponent('Halo CS ' + (settings.company_header || 'Alijaya') + ', saya lupa ID/Tag Pelanggan saya. Mohon bantuannya.') %>" target="_blank" rel="noopener" class="text-decoration-none fw-semibold" style="color:#e5c07b">
-                  Lupa ID?
-                </a>
-              <% } %>
-            </div>
-
-            <% if (settings.login_otp_enabled) { %>
-              <div class="alert alert-info py-2 px-3 mb-3 small border-0 bg-info bg-opacity-15 text-info rounded-3 text-center fw-semibold">
-                <i class="bi bi-whatsapp me-1"></i> <%= t('customer.otp_sent_via_wa', 'Kode OTP akan dikirim via WhatsApp') %>
-              </div>
-            <% } else { %>
-              <div class="form-floating mb-3">
-                <input type="password" class="form-control" id="password" name="password" placeholder="Password Layanan (PPPoE/Hotspot)" autocomplete="current-password" required>
-                <label for="password">
-                  <i class="bi bi-key me-2"></i>Password Layanan
-                </label>
-              </div>
-            <% } %>
-
-            <button type="submit" class="btn btn-submit-login">
-              <i class="bi bi-box-arrow-in-right me-2"></i><%= t('customer.sign_in', 'Masuk Ke Portal') %>
-            </button>
-          </form>
-
-          <% if (error) { %>
-            <div class="alert alert-danger mt-3 py-2 px-3 text-center small rounded-3 border-danger border-opacity-25 fw-semibold">
-              <i class="bi bi-exclamation-triangle me-2"></i>
-              <%= error === 'Nomor HP tidak valid atau belum terdaftar.' ? 'ID/Tag tidak valid atau belum terdaftar.' : error %>
-            </div>
-          <% } %>
-
-          <!-- Fast Tool Shortcuts -->
-          <div class="quick-tools-grid">
-            <a href="/customer/check-billing" class="btn-quick-tool" onclick="openCheckBillingModal(event)">
-              <i class="bi bi-receipt text-info fs-5"></i> Cek Tagihan
-            </a>
-            <a href="/customer/voucher" class="btn-quick-tool">
-              <i class="bi bi-ticket-perforated text-warning fs-5"></i> Beli Voucher
-            </a>
-          </div>
-
-          <div class="text-center mt-4 pt-2 border-top border-secondary border-opacity-20">
-            <p class="mb-0 small" style="color: #cbd5e1;">
-              <%= t('customer.not_subscribed', 'Belum berlangganan?') %>
-              <a href="/customer/register" class="fw-bold text-decoration-none ms-1" style="color: #e5c07b;">
-                <%= t('customer.register_new', 'Daftar Pemasangan Baru') %> <i class="bi bi-arrow-right"></i>
-              </a>
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <!-- Internet Packages Section -->
   <section class="section-padding" id="packages">
@@ -1367,12 +794,6 @@
                 <a href="/customer/register?package=<%= encodeURIComponent(p.name) %>" class="btn-pkg-action">
                   <i class="bi bi-cart-plus me-1"></i> Pilih Paket Ini
                 </a>
-
-                <% if (settings.company_phone) { %>
-                  <a href="https://wa.me/<%= String(settings.company_phone).replace(/D/g,'') %>?text=<%= encodeURIComponent('Halo CS ' + (settings.company_header || 'Admin') + ', saya ingin bertanya & berlangganan Paket ' + p.name + ' (Rp ' + Number(p.price||0).toLocaleString('id-ID') + '/bln). Mohon infonya.') %>" target="_blank" rel="noopener" class="btn-pkg-wa">
-                    <i class="bi bi-whatsapp"></i> Tanya via WhatsApp
-                  </a>
-                <% } %>
               </div>
             </div>
           <% }); %>
@@ -1386,7 +807,7 @@
     <div class="container">
       <div class="text-center">
         <span class="section-title-badge"><i class="bi bi-star me-1"></i> Keunggulan Layanan</span>
-        <h2 class="section-title">Mengapa Memilih <%= settings.company_header || 'Kami' %>?</h2>
+        <h2 class="section-title">Mengapa Memilih <%= settings.company_header %>?</h2>
         <p class="section-subtitle">
           Kami berkomitmen menghadirkan pengalaman berinternet terbaik tanpa hambatan dengan teknologi mutakhir dan pelayanan profesional.
         </p>
@@ -1457,7 +878,7 @@
 
       <div class="row g-4 justify-content-center">
         <div class="col-md-6 col-lg-3">
-          <a href="/customer/check-billing" class="text-decoration-none info-card-link" onclick="openCheckBillingModal(event)">
+          <a href="/customer/check-billing" class="text-decoration-none info-card-link">
             <div class="glass-card info-card">
               <div class="info-icon">
                 <i class="bi bi-receipt text-info fs-3"></i>
@@ -1500,7 +921,7 @@
 
         <% if (settings.company_phone) { %>
           <div class="col-md-6 col-lg-3">
-            <a href="https://wa.me/<%= String(settings.company_phone).replace(/D/g,'') %>" target="_blank" rel="noopener" class="text-decoration-none info-card-link">
+            <a href="https://wa.me/<%= String(settings.company_phone).replace(/\D/g,'') %>" target="_blank" rel="noopener" class="text-decoration-none info-card-link">
               <div class="glass-card info-card">
                 <div class="info-icon">
                   <i class="bi bi-whatsapp text-primary fs-3"></i>
@@ -1523,7 +944,7 @@
       <div class="row g-4 align-items-center">
         <div class="col-lg-5">
           <span class="section-title-badge"><i class="bi bi-building me-1"></i> Informasi Perusahaan</span>
-          <h2 class="section-title mb-3"><%= settings.company_header || 'Layanan Kami' %></h2>
+          <h2 class="section-title mb-3"><%= settings.company_header %></h2>
           <p class="leading-relaxed" style="color: #cbd5e1;">
             Kami siap memberikan pelayanan internet terbaik dengan kemudahan akses dan fleksibilitas tinggi. Jangan ragu untuk menghubungi layanan pelanggan kami jika memerlukan bantuan.
           </p>
@@ -1533,36 +954,7 @@
               <i class="bi bi-geo-alt fs-4" style="color: #a5b4fc;"></i>
               <div>
                 <h6 class="fw-bold mb-1 text-white">Alamat Kantor</h6>
-                <p class="small mb-2" style="color: #cbd5e1;"><%= settings.company_address %></p>
-                <% if (settings.social_maps_url) { %>
-                  <a href="<%= settings.social_maps_url %>" target="_blank" rel="noopener" class="btn btn-outline-info btn-sm rounded-pill px-3 py-1 fw-semibold" style="font-size:0.8rem">
-                    <i class="bi bi-geo-alt-fill me-1"></i> Buka Petunjuk Maps
-                  </a>
-                <% } %>
-              </div>
-            </div>
-          <% } %>
-
-          <!-- Social Media Links (if configured) -->
-          <% if (settings.social_instagram || settings.social_facebook || settings.social_tiktok) { %>
-            <div class="mt-4 pt-2">
-              <h6 class="small fw-bold text-white mb-2"><i class="bi bi-share me-1 text-info"></i> Ikuti Media Sosial Kami:</h6>
-              <div class="d-flex flex-wrap gap-2">
-                <% if (settings.social_instagram) { %>
-                  <a href="<%= settings.social_instagram %>" target="_blank" rel="noopener" class="social-pill">
-                    <i class="bi bi-instagram text-danger"></i> Instagram
-                  </a>
-                <% } %>
-                <% if (settings.social_facebook) { %>
-                  <a href="<%= settings.social_facebook %>" target="_blank" rel="noopener" class="social-pill">
-                    <i class="bi bi-facebook text-primary"></i> Facebook
-                  </a>
-                <% } %>
-                <% if (settings.social_tiktok) { %>
-                  <a href="<%= settings.social_tiktok %>" target="_blank" rel="noopener" class="social-pill">
-                    <i class="bi bi-tiktok text-light"></i> TikTok
-                  </a>
-                <% } %>
+                <p class="small mb-0" style="color: #cbd5e1;"><%= settings.company_address %></p>
               </div>
             </div>
           <% } %>
@@ -1583,7 +975,7 @@
                 <div class="glass-card p-4 h-100">
                   <i class="bi bi-whatsapp fs-3 text-success mb-2 d-block"></i>
                   <h5 class="fw-bold text-white fs-6 mb-1">WhatsApp Customer Service</h5>
-                  <a href="https://wa.me/<%= String(settings.company_phone).replace(/D/g,'') %>" target="_blank" rel="noopener" class="text-decoration-none fw-bold" style="color: #a5b4fc;">
+                  <a href="https://wa.me/<%= String(settings.company_phone).replace(/\D/g,'') %>" target="_blank" rel="noopener" class="text-decoration-none fw-bold" style="color: #a5b4fc;">
                     <%= settings.company_phone %>
                   </a>
                 </div>
@@ -1615,14 +1007,6 @@
     </div>
   </section>
 
-  <!-- Floating WhatsApp Quick Support Button -->
-  <% if (settings.company_phone) { %>
-    <a href="https://wa.me/<%= String(settings.company_phone).replace(/D/g,'') %>?text=<%= encodeURIComponent('Halo CS ' + (settings.company_header || 'Admin') + ', saya butuh bantuan mengenai internet/portal.') %>" target="_blank" rel="noopener" class="floating-wa-btn" title="Chat Customer Service via WhatsApp">
-      <i class="bi bi-whatsapp fs-5"></i>
-      <span>Bantuan CS</span>
-    </a>
-  <% } %>
-
   <!-- Site Footer -->
   <footer class="site-footer">
     <div class="container">
@@ -1630,18 +1014,11 @@
         <div class="col-lg-4">
           <div class="footer-brand d-flex align-items-center gap-2 mb-3">
             <img src="/img/logo.png" alt="Logo" onerror="this.style.display='none'">
-            <span class="fw-bold fs-5 text-white"><%= settings.company_header || 'Portal ISP' %></span>
+            <span class="fw-bold fs-5 text-white"><%= settings.company_header %></span>
           </div>
           <p class="small mb-3" style="color: #cbd5e1; max-width: 320px;">
             Penyedia layanan internet fiber optic handal dan terpercaya untuk memenuhi kebutuhan konektivitas digital Anda.
           </p>
-          <% if (settings.social_instagram || settings.social_facebook || settings.social_tiktok) { %>
-            <div class="d-flex align-items-center gap-3 mt-2">
-              <% if (settings.social_instagram) { %><a href="<%= settings.social_instagram %>" target="_blank" rel="noopener" class="text-white opacity-75 hover-opacity-100 fs-5"><i class="bi bi-instagram"></i></a><% } %>
-              <% if (settings.social_facebook) { %><a href="<%= settings.social_facebook %>" target="_blank" rel="noopener" class="text-white opacity-75 hover-opacity-100 fs-5"><i class="bi bi-facebook"></i></a><% } %>
-              <% if (settings.social_tiktok) { %><a href="<%= settings.social_tiktok %>" target="_blank" rel="noopener" class="text-white opacity-75 hover-opacity-100 fs-5"><i class="bi bi-tiktok"></i></a><% } %>
-            </div>
-          <% } %>
         </div>
 
         <div class="col-6 col-lg-4">
@@ -1649,7 +1026,7 @@
           <ul class="footer-links">
             <li><a href="#hero"><i class="bi bi-chevron-right me-1 small"></i> Beranda</a></li>
             <li><a href="#packages"><i class="bi bi-chevron-right me-1 small"></i> Paket Internet</a></li>
-            <li><a href="/customer/check-billing" onclick="openCheckBillingModal(event)"><i class="bi bi-chevron-right me-1 small"></i> Cek & Bayar Tagihan</a></li>
+            <li><a href="/customer/check-billing"><i class="bi bi-chevron-right me-1 small"></i> Cek & Bayar Tagihan</a></li>
             <li><a href="/customer/voucher"><i class="bi bi-chevron-right me-1 small"></i> Beli Voucher Wi-Fi</a></li>
             <li><a href="/customer/register"><i class="bi bi-chevron-right me-1 small"></i> Pasang Baru</a></li>
           </ul>
@@ -1669,7 +1046,7 @@
 
       <div class="footer-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div>
-          &copy; <%= new Date().getFullYear() %> <strong><%= settings.company_header || 'Portal ISP' %></strong>. All rights reserved.
+          &copy; <%= new Date().getFullYear() %> <strong><%= settings.company_header %></strong>. All rights reserved.
         </div>
         <div class="small">
           Portal Pelanggan Internet v2.0
@@ -1699,23 +1076,6 @@
     </div>
   </div>
 
-  <!-- Modal Popup Cek & Bayar Tagihan -->
-  <div class="modal fade" id="checkBillingModal" tabindex="-1" aria-labelledby="checkBillingModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable" style="max-width: 780px;">
-      <div class="modal-content glass-card border-0 shadow-2xl" style="background: rgba(12, 19, 28, 0.96); border-radius: 24px; overflow: hidden;">
-        <div class="modal-header border-bottom border-secondary border-opacity-25 py-3 px-4" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.18) 0%, rgba(229, 192, 123, 0.12) 100%);">
-          <h5 class="modal-title fw-bold text-white mb-0 d-flex align-items-center gap-2" id="checkBillingModalLabel">
-            <i class="bi bi-receipt" style="color:#e5c07b;"></i> Cek &amp; Bayar Tagihan
-          </h5>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
-        </div>
-        <div class="modal-body p-2" style="background: transparent;">
-          <iframe id="checkBillingIframe" src="about:blank" title="Cek Tagihan" style="width:100%; height:72vh; min-height:460px; border:0; border-radius:16px; background:transparent;"></iframe>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- PWA Install Modal -->
   <div class="modal fade" id="pwaInstallModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -1728,7 +1088,7 @@
         </div>
         <div class="modal-body p-4">
           <p class="text-slate-300 small mb-3">
-            Nikmati akses instan ke <strong>Portal Pelanggan <%= settings.company_header || 'Portal ISP' %></strong> langsung dari layar utama HP / Komputer Anda tanpa perlu membuka browser tiap kali ingin cek tagihan/bayar!
+            Nikmati akses instan ke <strong>Portal Pelanggan <%= settings.company_header %></strong> langsung dari layar utama HP / Komputer Anda tanpa perlu membuka browser tiap kali ingin cek tagihan/bayar!
           </p>
 
           <!-- Android / Chrome / Edge Instructions -->
@@ -1837,43 +1197,15 @@
       }, 1500);
     }
 
-    // Buka Cek Tagihan dalam popup modal (tutup loginModal jika sedang terbuka)
-    function openCheckBillingModal(e) {
-      if (e) e.preventDefault();
-      const loginEl = document.getElementById('loginModal');
-      if (loginEl && window.bootstrap && bootstrap.Modal) {
-        const loginInst = bootstrap.Modal.getInstance(loginEl);
-        if (loginInst) loginInst.hide();
-      }
-      const iframe = document.getElementById('checkBillingIframe');
-      if (iframe && (!iframe.src || iframe.src === 'about:blank' || iframe.src.endsWith('/about:blank'))) {
-        iframe.src = '/customer/check-billing';
-      }
-      const modalEl = document.getElementById('checkBillingModal');
-      if (modalEl && window.bootstrap && bootstrap.Modal) {
-        bootstrap.Modal.getOrCreateInstance(modalEl).show();
-      } else {
-        window.location.href = '/customer/check-billing';
-      }
-    }
-
-    // Auto-focus phone input when login modal opens & auto-open if login error exists
-    const loginModalEl = document.getElementById('loginModal');
-    if (loginModalEl) {
-      loginModalEl.addEventListener('shown.bs.modal', () => {
+    // Auto-focus input on page load if user is near top
+    window.addEventListener('load', () => {
+      if (window.scrollY < 400) {
         const phoneInput = document.getElementById('phone');
         if (phoneInput && !('ontouchstart' in window)) {
           phoneInput.focus();
         }
-      });
-      <% if (typeof error !== 'undefined' && error) { %>
-      window.addEventListener('load', () => {
-        if (window.bootstrap && bootstrap.Modal) {
-          bootstrap.Modal.getOrCreateInstance(loginModalEl).show();
-        }
-      });
-      <% } %>
-    }
+      }
+    });
 
     // Highlight active nav item on scroll
     const sections = document.querySelectorAll('section[id], header[id]');

@@ -4,9 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cek Tagihan | <%= settings.company_header || 'Portal ISP' %></title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="stylesheet" href="/css/style.css">
@@ -64,132 +61,7 @@
       .p-icon{width:42px;height:42px;font-size:20px}
     }
     @media (max-width: 576px){.wrap{padding:10px}.cardx{border-radius:15px}.body{padding:18px 14px}}
-
-    /* Glassy Checkout Theme Layer (CodeXr UI inspired - Emerald & Champagne Gold) */
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background-color: #080d14;
-      background-image:
-        radial-gradient(900px 520px at 14% 8%, rgba(16, 185, 129, 0.22) 0%, transparent 58%),
-        radial-gradient(760px 460px at 88% 84%, rgba(229, 192, 123, 0.16) 0%, transparent 55%),
-        radial-gradient(640px 400px at 84% 12%, rgba(56, 189, 248, 0.12) 0%, transparent 50%);
-      background-attachment: fixed;
-      color: #f1f5f9;
-    }
-    .cardx {
-      position: relative;
-      background: rgba(16, 24, 34, 0.76);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 24px;
-      box-shadow: 0 28px 64px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    }
-    .cardx::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 2px;
-      background: linear-gradient(90deg, transparent, rgba(229, 192, 123, 0.85), rgba(16, 185, 129, 0.78), transparent);
-      z-index: 2;
-    }
-    .head {
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(229, 192, 123, 0.12) 100%);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    }
-    .form-control, .form-select {
-      background: rgba(8, 13, 20, 0.68);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #f8fafc;
-      border-radius: 12px;
-      padding: 10px 14px;
-    }
-    .form-control:focus, .form-select:focus {
-      background: rgba(8, 13, 20, 0.88);
-      border-color: rgba(229, 192, 123, 0.62);
-      box-shadow: 0 0 0 3px rgba(229, 192, 123, 0.16);
-      color: #ffffff;
-    }
-    .btn-primary {
-      background: linear-gradient(135deg, #e5c07b 0%, #d4a759 55%, #c59243 100%);
-      color: #080d14 !important;
-      border: 1px solid rgba(229, 192, 123, 0.55);
-      font-weight: 800;
-      box-shadow: 0 12px 26px rgba(229, 192, 123, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
-    }
-    .btn-primary:hover {
-      background: linear-gradient(135deg, #edd095 0%, #dfb466 55%, #cf9d4d 100%);
-      color: #080d14 !important;
-      transform: translateY(-1px);
-      box-shadow: 0 16px 32px rgba(229, 192, 123, 0.34);
-    }
-    .btn-outline-light {
-      border-color: rgba(255, 255, 255, 0.18);
-      background: rgba(255, 255, 255, 0.05);
-      color: #f1f5f9;
-    }
-    .btn-outline-light:hover {
-      border-color: rgba(229, 192, 123, 0.55);
-      background: rgba(229, 192, 123, 0.14);
-      color: #e5c07b;
-    }
-    a { color: #e5c07b; }
-    .tbl th, .tbl td { border-bottom-color: rgba(255, 255, 255, 0.09); }
-    .form-check-input.inv-radio:checked {
-      background-color: #10b981;
-      border-color: #10b981;
-    }
-    .pay-method-item {
-      background: rgba(8, 13, 20, 0.62);
-      border: 1px solid rgba(255, 255, 255, 0.11);
-      border-radius: 14px;
-    }
-    .pay-method-item:hover {
-      background: rgba(16, 24, 34, 0.85);
-      border-color: rgba(229, 192, 123, 0.55);
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
-    }
-    .pm-radio:checked + .pay-method-item {
-      background: linear-gradient(135deg, rgba(229, 192, 123, 0.14), rgba(16, 185, 129, 0.12));
-      border-color: #e5c07b;
-      box-shadow: 0 12px 28px rgba(229, 192, 123, 0.16), 0 0 0 1px rgba(229, 192, 123, 0.35);
-    }
-    .p-icon {
-      background: rgba(16, 24, 34, 0.92);
-      color: #e5c07b;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-    }
-    .p-chip {
-      border-color: rgba(229, 192, 123, 0.28);
-      background: rgba(229, 192, 123, 0.1);
-      color: #f3dba8;
-    }
-    #pay_amount_text {
-      color: #e5c07b;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-    }
-    .alert-danger { background: rgba(239, 68, 68, 0.14); border-color: rgba(248, 113, 113, 0.32); color: #fca5a5; border-radius: 12px; }
-    .alert-success { background: rgba(16, 185, 129, 0.14); border-color: rgba(52, 211, 153, 0.32); color: #6ee7b7; border-radius: 12px; }
-    .alert-warning { background: rgba(229, 192, 123, 0.14); border-color: rgba(229, 192, 123, 0.35); color: #f3dba8; border-radius: 12px; }
-
-    /* Mode Embedded / Popup di Landing Page */
-    body.is-embedded { background: transparent !important; background-image: none !important; }
-    body.is-embedded .wrap { min-height: auto; padding: 4px; }
-    body.is-embedded .cardx { max-width: 100%; background: rgba(12, 19, 28, 0.96); box-shadow: none; border-radius: 18px; }
-    body.is-embedded .head { padding: 14px 18px; }
-    body.is-embedded .head .btn { display: none; }
-    body.is-embedded .body { padding: 16px 18px; }
   </style>
-  <script>
-    if (window.parent && window.parent !== window) {
-      document.documentElement.classList.add('is-embedded');
-      window.addEventListener('DOMContentLoaded', function() {
-        document.body.classList.add('is-embedded');
-      });
-    }
-  </script>
 </head>
 <body>
   <div class="wrap">
